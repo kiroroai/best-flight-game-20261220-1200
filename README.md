@@ -22,6 +22,10 @@ clock runs out, or the heat takes the hull apart.
 - 20 feats, from First Drop to Last Light Out.
 - A flight model with throttle, pitch, roll, stall, wind drift, smoke
   turbulence, fuel burn, heat damage and runway landings for repair.
+- A tower radio that watches the same state you fly: wind shifts that
+  really move the drop drift, scoop guidance by bearing and altitude,
+  fire spread warnings, and a glidepath call on final approach that
+  matches the PAPI units beside the touchdown zone.
 - Lit instruments: compass tape with heading, speed and altitude tapes,
   artificial horizon, vertical speed gauge, valley mini-map with lake,
   fire line, runway and target ring, throttle, fuel, tank and hull
@@ -61,7 +65,8 @@ lights and the four PAPI units beside the touchdown zone.
 - `game/src/missions.js`: valleys, sorties, fronts, refits and feats.
 - `game/src/world.js`: seeded terrain, lake, runway and chase camera.
 - `game/src/aircraft.js`: flight model and the water bomber drawing.
-- `game/src/fireline.js`: fire spread, smoke, drop prediction and water.
+- `game/src/fireline.js`: fire spread, smoke, embers, drop prediction and water.
+- `game/src/radio.js`: tower calls, wind shifts, scoop and approach guidance.
 - `game/src/hud.js`: compass, tapes, gauges and warnings.
 - `game/src/hangar.js`: season map, sortie list, refits and feats.
 - `game/src/audio.js` and `game/src/input.js`: sound and controls.

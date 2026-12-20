@@ -344,38 +344,64 @@ export function drawScoopSpray(ctx, camera, plane, active, time, width, height, 
   ctx.scale(scale, scale);
 
   // Ripple rings spreading on the water below the hull.
-  for (let ring = 0; ring < 4; ring++) {
-    const phase = (time * 0.55 + ring * 0.27) % 1;
-    ctx.strokeStyle = `rgba(230,248,244,${0.55 * (1 - phase)})`;
-    ctx.lineWidth = 5 - phase * 2.5;
+  for (let ring = 0; ring < 5; ring++) {
+    const phase = (time * 0.55 + ring * 0.22) % 1;
+    ctx.strokeStyle = `rgba(230,248,244,${0.72 * (1 - phase)})`;
+    ctx.lineWidth = 6.5 - phase * 3;
     ctx.beginPath();
-    ctx.ellipse(6, 196, 90 + phase * 330, 20 + phase * 66, -0.04, 0, Math.PI * 2);
+    ctx.ellipse(6, 205, 105 + phase * 420, 24 + phase * 84, -0.04, 0, Math.PI * 2);
     ctx.stroke();
   }
-  // Foam wake trailing behind and below the hull.
-  const wake = ctx.createLinearGradient(0, 90, 0, 300);
-  wake.addColorStop(0, "rgba(240,252,248,0.42)");
+  // Foam wake trailing behind and below the hull, with churned streaks
+  // running back through it so the water reads as moving, not painted.
+  const wake = ctx.createLinearGradient(0, 90, 0, 330);
+  wake.addColorStop(0, "rgba(240,252,248,0.58)");
   wake.addColorStop(1, "rgba(190,232,226,0)");
   ctx.fillStyle = wake;
   ctx.beginPath();
-  ctx.moveTo(-58, 96);
-  ctx.quadraticCurveTo(-150, 210, -235, 300);
-  ctx.lineTo(215, 300);
-  ctx.quadraticCurveTo(130, 205, 62, 96);
-  ctx.quadraticCurveTo(0, 128, -58, 96);
+  ctx.moveTo(-66, 96);
+  ctx.quadraticCurveTo(-185, 225, -300, 330);
+  ctx.lineTo(275, 330);
+  ctx.quadraticCurveTo(160, 220, 70, 96);
+  ctx.quadraticCurveTo(0, 134, -66, 96);
   ctx.closePath();
   ctx.fill();
+  ctx.lineCap = "round";
+  for (let i = 0; i < 46; i++) {
+    const lane = (rng() - 0.5) * 2;
+    const t = rng();
+    const x = lane * (30 + t * 230);
+    const y = 120 + t * 195;
+    ctx.strokeStyle = `rgba(246,253,250,${0.65 - t * 0.4})`;
+    ctx.lineWidth = 2.4 + rng() * 3.6;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + lane * 26, y + 22 + rng() * 30);
+    ctx.stroke();
+  }
+  // Rooster tail: water thrown up behind the hull step, arcing back
+  // and down into the wake between the two pontoon plumes.
+  for (let i = 0; i < 80; i++) {
+    const t = rng();
+    const x = 14 + (rng() - 0.5) * (26 + t * 130) + t * 46;
+    const y = 104 - Math.sin(t * Math.PI * 0.72) * 88 + t * t * 210;
+    ctx.fillStyle = `rgba(244,252,249,${0.92 - t * 0.5})`;
+    ctx.beginPath();
+    ctx.arc(x, y, (2 + rng() * 6.5) * (1 - t * 0.35), 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // The two pontoon plumes: near pontoon low left, far pontoon up right.
   const plumes = [
-    { x: -242, y: 118, dirX: -1, length: 330, lift: 150 },
-    { x: 166, y: -8, dirX: 1, length: 250, lift: 96 },
+    { x: -242, y: 118, dirX: -1, length: 440, lift: 205 },
+    { x: 166, y: -8, dirX: 1, length: 340, lift: 138 },
   ];
   for (const plume of plumes) {
     // Solid spray sheet under the droplets.
     const sheet = ctx.createLinearGradient(plume.x, plume.y,
       plume.x + plume.dirX * plume.length, plume.y + plume.lift);
-    sheet.addColorStop(0, "rgba(246,253,250,0.85)");
+    sheet.addColorStop(0, "rgba(246,253,250,0.92)");
+    sheet.addColorStop(0.55, "rgba(232,248,244,0.42)");
     sheet.addColorStop(1, "rgba(210,240,236,0)");
     ctx.fillStyle = sheet;
     ctx.beginPath();
@@ -389,12 +415,12 @@ export function drawScoopSpray(ctx, camera, plane, active, time, width, height, 
     ctx.closePath();
     ctx.fill();
     // Droplets along the arc, thinning and shrinking with distance.
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 150; i++) {
       const t = rng();
       const arcX = plume.x + plume.dirX * plume.length * t;
       const arcY = plume.y - Math.sin(t * Math.PI * 0.82) * plume.lift
-        + t * t * plume.lift * 1.15 + (rng() - 0.5) * (16 + t * 74);
-      const radius = (2 + rng() * 7) * (1 - t * 0.45);
+        + t * t * plume.lift * 1.15 + (rng() - 0.5) * (18 + t * 92);
+      const radius = (2.4 + rng() * 8.5) * (1 - t * 0.4);
       ctx.fillStyle = `rgba(244,252,249,${0.9 - t * 0.55})`;
       ctx.beginPath();
       ctx.arc(arcX + (rng() - 0.5) * 22, arcY, radius, 0, Math.PI * 2);

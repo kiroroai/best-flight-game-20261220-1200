@@ -32,14 +32,14 @@ export const SHOT_POSES = {
     time: 9.5,
     place(layout, plane) {
       plane.x = layout.lake.x - 30;
-      plane.z = layout.lake.z - 250;
-      plane.alt = 84;
+      plane.z = layout.lake.z - 210;
+      plane.alt = 80;
       plane.heading = 0.01;
       plane.pitch = 0.02;
       plane.roll = 0.04;
       plane.speed = 104;
       plane.throttle = 0.86;
-      plane.tank = 0.27;
+      plane.tank = 0.3;
       plane.fuel = 0.82;
       plane.hull = 1;
       plane.scooping = true;
@@ -61,8 +61,8 @@ export const SHOT_POSES = {
       // fills the middle of the frame as a trapezoid narrowing to the
       // horizon, with the bomber small and centred below it.
       plane.x = layout.runway.x;
-      plane.z = layout.runway.z - layout.runway.length / 2 - 310;
-      plane.alt = 88;
+      plane.z = layout.runway.z - layout.runway.length / 2 - 520;
+      plane.alt = 118;
       plane.heading = 0;
       plane.pitch = -0.035;
       plane.roll = 0.03;

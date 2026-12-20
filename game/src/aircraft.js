@@ -353,8 +353,8 @@ export function drawWaterBomber(ctx, width, height, plane, time, dusk, onFinal =
 // the camera, the main wing and prop discs sit beyond them.
 function drawBomberOnFinal(ctx, width, height, plane, time, dusk) {
   const cx = width / 2;
-  const cy = height * 0.748 + plane.pitch * 30;
-  const s = (Math.min(width, height) / 720) * 1.16;
+  const cy = height * 0.766 + plane.pitch * 30;
+  const s = (Math.min(width, height) / 720) * 0.94;
   const yellow = dusk > 0.6 ? "#e0a212" : "#f6bc0a";
   const yellowLight = dusk > 0.6 ? "#f2c14e" : "#ffd94a";
   const yellowDark = dusk > 0.6 ? "#9a6d0a" : "#c98f04";

@@ -321,7 +321,7 @@ function drawMiniMap(ctx, width, height, state) {
       : state.targetKind === "runway" ? AMBER : EMBER;
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(mapX(state.targetPoint.x), mapY(state.targetPoint.z), 9, 0, Math.PI * 2);
+    ctx.arc(mapX(state.targetPoint.x), mapY(state.targetPoint.z), 6.5, 0, Math.PI * 2);
     ctx.stroke();
   }
   // The bomber, nose along its heading.

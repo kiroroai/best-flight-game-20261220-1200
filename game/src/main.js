@@ -23,7 +23,7 @@ import {
 import { readShotPose } from "./shots.js";
 import {
   clamp, drawGroundTiles, drawHomeRunway, drawPineForest, drawRunwayLights,
-  drawSkyAndRidges,
+  drawSkyAndRidges, drawTouchdownBrackets,
   drawTargetRing, isOverLake, makeChaseCamera, makeValleyLayout, seededRandom,
   terrainHeight,
 } from "./world.js";
@@ -426,8 +426,15 @@ function renderFlying(width, height) {
   drawFireLine(ctx, camera, state.layout, state.fireLine, state.front, dusk, state.time);
 
   const target = updateObjective();
-  drawTargetRing(ctx, camera, target.point, target.kind === "lake" ? 330 : target.kind === "runway" ? 100 : 260,
-    target.ringColor, target.ringLabel, state.time, state.layout);
+  if (target.kind === "runway") {
+    // No floating ring over the strip: the edge lights, threshold
+    // stripes and PAPI units are the approach picture, with touchdown
+    // brackets marking where the wheels should meet the runway.
+    drawTouchdownBrackets(ctx, camera, state.layout, state.time);
+  } else {
+    drawTargetRing(ctx, camera, target.point, target.kind === "lake" ? 330 : 260,
+      target.ringColor, target.ringLabel, state.time, state.layout);
+  }
   if (target.kind === "fire") {
     const lakePoint = { x: state.layout.lake.x, z: state.layout.lake.z };
     drawTargetRing(ctx, camera, lakePoint, 330, "rgba(87,196,186,0.55)", "", state.time, state.layout);
