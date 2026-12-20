@@ -128,10 +128,10 @@ export function drawFireLine(ctx, camera, layout, fireLine, front, dusk, time) {
   for (const cell of sorted) {
     const groundY = terrainHeight(layout, cell.x, cell.z);
     const base = camera.project(cell.x, groundY, cell.z);
-    if (!base || base.fwd > 3200) continue;
+    if (!base || base.fwd > 4400) continue;
     if (cell.wet > 0 && cell.intensity <= 0.04) {
       // Wet blackened ground where a drop landed.
-      const w = 58 * base.scale;
+      const w = 40 * base.scale;
       ctx.fillStyle = "rgba(28,26,24,0.75)";
       ctx.beginPath();
       ctx.ellipse(base.x, base.y, w, w * 0.32, 0, 0, Math.PI * 2);
@@ -173,21 +173,21 @@ function drawFlameCell(ctx, base, cell, time) {
     ctx.fill();
   }
   // Bright core so the line reads at thumbnail size.
-  ctx.fillStyle = "rgba(255,214,120,0.9)";
+  ctx.fillStyle = "rgba(255,214,120,0.4)";
   ctx.beginPath();
-  ctx.ellipse(base.x, base.y - height * 0.18, width * 0.3, height * 0.16, 0, 0, Math.PI * 2);
+  ctx.ellipse(base.x, base.y - height * 0.1, width * 0.13, height * 0.06, 0, 0, Math.PI * 2);
   ctx.fill();
 }
 
 function drawSmokeColumn(ctx, camera, cell, groundY, front, dusk, time) {
-  const puffs = 6;
+  const puffs = 4;
   for (let i = 0; i < puffs; i++) {
     const rise = ((time * 26 + i * 64 + cell.index * 29) % 380);
     const drift = front.wind * rise * 0.045;
     const point = camera.project(cell.x + drift, groundY + 70 + rise, cell.z);
     if (!point) continue;
-    const radius = (26 + rise * 0.16) * point.scale;
-    const alpha = 0.34 * (1 - rise / 420) * cell.intensity + 0.05;
+    const radius = (20 + rise * 0.12) * point.scale;
+    const alpha = 0.13 * (1 - rise / 420) * cell.intensity + 0.02;
     ctx.fillStyle = dusk > 0.6
       ? `rgba(52,46,58,${alpha + 0.08})`
       : `rgba(96,92,88,${alpha})`;
@@ -220,16 +220,16 @@ export function drawWaterCurtain(ctx, camera, drop, time) {
 export function drawScoopSpray(ctx, camera, plane, active, time) {
   if (!active) return;
   const rng = seededRandom(517);
-  ctx.strokeStyle = "rgba(230,248,244,0.9)";
-  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "rgba(230,248,244,0.6)";
+  ctx.lineWidth = 2;
   for (let i = 0; i < 36; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    const back = rng() * 130;
-    const x = plane.x - Math.sin(plane.heading) * back + Math.cos(plane.heading) * side * (16 + rng() * 30);
-    const z = plane.z - Math.cos(plane.heading) * back - Math.sin(plane.heading) * side * (16 + rng() * 30);
-    const a = camera.project(x, plane.alt - 8, z);
-    const b = camera.project(x, plane.alt + 14 + rng() * 30 + Math.sin(time * 14 + i) * 6, z);
-    if (!a || !b) continue;
+    const back = -36 + rng() * 92;
+    const x = plane.x - Math.sin(plane.heading) * back + Math.cos(plane.heading) * side * (22 + rng() * 42);
+    const z = plane.z - Math.cos(plane.heading) * back - Math.sin(plane.heading) * side * (22 + rng() * 42);
+    const a = camera.project(x, plane.alt - 1.2, z);
+    const b = camera.project(x, plane.alt + 0.4 + rng() * 1.4 + Math.sin(time * 14 + i) * 0.4, z);
+    if (!a || !b || a.fwd < 42) continue;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);

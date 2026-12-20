@@ -61,7 +61,7 @@ export const REFITS = [
   { id: "big-tank", name: "Belly tank, 6,000 L", cost: 180, stat: "tankLitres", delta: 1500, note: "Half again as much water per drop." },
   { id: "fast-scoop", name: "Fast scoop probes", cost: 140, stat: "scoopRate", delta: 0.7, note: "Fill the tank in one short pass over the lake." },
   { id: "wide-wing", name: "Wide-span wing", cost: 200, stat: "stallSpeed", delta: -7, note: "Slower stall, gentler scoop runs." },
-  { id: "radio-tower", name: "Radio tower link", cost: 120, stat: "ringLead", delta: 1, note: "The tower calls the drop ring earlier and louder." },
+  { id: "radio-tower", name: "Radio tower link", cost: 120, stat: "ringLead", delta: 1, note: "The tower calls wind and ring position on approach." },
   { id: "heat-shield", name: "Heat shield belly", cost: 170, stat: "heatResist", delta: 0.55, note: "Fly lower over the flames, take less heat damage." },
   { id: "strong-engine", name: "Uprated engines", cost: 260, stat: "thrust", delta: 0.35, note: "Climb out heavy with a full tank." },
   { id: "big-rudder", name: "Enlarged rudder", cost: 130, stat: "turnRate", delta: 0.3, note: "Tighter turns back to the lake." },

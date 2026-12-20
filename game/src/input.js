@@ -67,8 +67,9 @@ export class FlightControls {
     if (has("d", "arrowright")) roll += 1;
     const mouseFresh = this.mouseSteer && performance.now() - this.mouseSteer.at < 2600;
     if (pitch === 0 && roll === 0 && mouseFresh) {
-      pitch = Math.max(-1, Math.min(1, this.mouseSteer.pitch));
-      roll = Math.max(-1, Math.min(1, this.mouseSteer.roll));
+      const deadzone = (value) => (Math.abs(value) < 0.08 ? 0 : value);
+      pitch = Math.max(-1, Math.min(1, deadzone(this.mouseSteer.pitch)));
+      roll = Math.max(-1, Math.min(1, deadzone(this.mouseSteer.roll)));
     }
     let throttleDelta = 0;
     if (has("shift")) throttleDelta += 1;

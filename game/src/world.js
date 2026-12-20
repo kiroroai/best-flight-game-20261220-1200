@@ -51,7 +51,7 @@ export function terrainHeight(layout, x, z) {
   const ridge = Math.max(0, (z - layout.fire.z + 500) / 1400);
   const rolling = Math.sin(x * 0.0016 + 1.7) * 26 + Math.cos(z * 0.0013 - 0.6) * 22
     + Math.sin((x + z) * 0.0007) * 30;
-  let height = 60 + rolling + ridge * ridge * 340;
+  let height = 60 + rolling + ridge * ridge * 250;
   const lakeDist = Math.hypot((x - layout.lake.x) / layout.lake.rx, (z - layout.lake.z) / layout.lake.rz);
   if (lakeDist < 1.35) height = lerp(8, height, clamp((lakeDist - 0.9) / 0.45, 0, 1));
   const runwayDist = Math.max(Math.abs(x - layout.runway.x) / 260, Math.abs(z - layout.runway.z) / 760);
@@ -110,17 +110,17 @@ export function drawSkyAndRidges(ctx, width, height, plane, dusk, time) {
   // Low sun, west of the ridge, sinking as dusk deepens.
   const sunX = width * 0.78 - Math.sin(plane.heading) * width * 0.35;
   const sunY = horizon - height * (0.34 - dusk * 0.26);
+  ctx.fillStyle = dusk > 0.6 ? "rgba(255,150,80,0.16)" : "rgba(255,240,200,0.12)";
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 46 - dusk * 8, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = mixColor("#fff3cf", "#ffb066", dusk);
   ctx.beginPath();
-  ctx.arc(sunX, sunY, 34 - dusk * 8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = mixColor("rgba(255,240,200,0.35)", "rgba(255,150,80,0.35)", dusk);
-  ctx.beginPath();
-  ctx.arc(sunX, sunY, 58 - dusk * 10, 0, Math.PI * 2);
+  ctx.arc(sunX, sunY, 27 - dusk * 6, 0, Math.PI * 2);
   ctx.fill();
 
   // Smoke haze bands drifting over the far ridges.
-  ctx.fillStyle = mixColor("rgba(240,230,205,0.5)", "rgba(90,70,80,0.55)", dusk);
+  ctx.fillStyle = dusk > 0.6 ? "rgba(90,70,80,0.32)" : "rgba(240,230,205,0.34)";
   for (let band = 0; band < 3; band++) {
     const y = horizon - 120 + band * 42;
     ctx.beginPath();
@@ -130,9 +130,9 @@ export function drawSkyAndRidges(ctx, width, height, plane, dusk, time) {
 
   // Three pine ridge silhouettes, nearer ones darker and lower.
   const layers = [
-    { base: horizon - 96, amp: 54, color: mixColor("#7d9a80", "#3a3f57", dusk), par: 0.25, seed: 1.3 },
-    { base: horizon - 52, amp: 66, color: mixColor("#4c7455", "#2c3550", dusk), par: 0.55, seed: 4.1 },
-    { base: horizon - 8, amp: 58, color: mixColor("#2e5a3c", "#1d2b33", dusk), par: 1, seed: 7.7 },
+    { base: horizon - 72, amp: 34, color: mixColor("#7d9a80", "#3a3f57", dusk), par: 0.25, seed: 1.3 },
+    { base: horizon - 40, amp: 42, color: mixColor("#4c7455", "#2c3550", dusk), par: 0.55, seed: 4.1 },
+    { base: horizon - 6, amp: 38, color: mixColor("#2e5a3c", "#1d2b33", dusk), par: 1, seed: 7.7 },
   ];
   for (const layer of layers) {
     ctx.fillStyle = layer.color;
@@ -155,9 +155,9 @@ function groundTileColor(layout, sortie, x, z, dusk) {
   if (isOverLake(layout, x, z)) return mixColor("#2a7f7a", "#173f4d", dusk);
   const height = terrainHeight(layout, x, z);
   const checker = (Math.floor(x / 180) + Math.floor(z / 180)) % 2 === 0;
-  if (height > 330) return mixColor(checker ? "#8a7a63" : "#7a6a54", "#4a4050", dusk);
-  if (height > 240) return mixColor(checker ? "#4a6b3a" : "#406033", "#26382e", dusk);
-  return mixColor(checker ? "#35663f" : "#2c5a37", "#1c3328", dusk);
+  if (height > 400) return mixColor(checker ? "#7d6f5c" : "#71634f", "#453d4c", dusk);
+  if (height > 250) return mixColor(checker ? "#46683c" : "#3f6036", "#24362c", dusk);
+  return mixColor(checker ? "#33633e" : "#2e5c38", "#1c3328", dusk);
 }
 
 export function drawGroundTiles(ctx, camera, layout, sortie, plane, dusk, time) {
@@ -190,13 +190,19 @@ export function drawGroundTiles(ctx, camera, layout, sortie, plane, dusk, time) 
     for (let i = 1; i < 4; i++) ctx.lineTo(corners[i].x, corners[i].y);
     ctx.closePath();
     ctx.fill();
+    if (tile.fwd > 1100) {
+      ctx.fillStyle = dusk > 0.6
+        ? `rgba(70,58,72,${(tile.fwd - 1100) / 2300 * 0.42})`
+        : `rgba(216,214,178,${(tile.fwd - 1100) / 2300 * 0.4})`;
+      ctx.fill();
+    }
   }
   drawLakeGlints(ctx, camera, layout, dusk, time);
 }
 
 function drawLakeGlints(ctx, camera, layout, dusk, time) {
   const rng = seededRandom(layout.seed + 41);
-  ctx.strokeStyle = mixColor("rgba(255,246,210,0.75)", "rgba(255,180,120,0.8)", dusk);
+  ctx.strokeStyle = dusk > 0.6 ? "rgba(255,190,130,0.75)" : "rgba(255,246,210,0.7)";
   ctx.lineWidth = 2;
   for (let i = 0; i < 46; i++) {
     const angle = rng() * Math.PI * 2;
@@ -204,9 +210,9 @@ function drawLakeGlints(ctx, camera, layout, dusk, time) {
     const x = layout.lake.x + Math.cos(angle) * layout.lake.rx * radius;
     const z = layout.lake.z + Math.sin(angle) * layout.lake.rz * radius;
     const wobble = Math.sin(time * 1.6 + i * 1.7) * 14;
-    const a = camera.project(x - 34 + wobble, 10, z);
-    const b = camera.project(x + 34 + wobble, 10, z);
-    if (!a || !b || a.fwd > 2600) continue;
+    const a = camera.project(x - 17 + wobble, 10, z);
+    const b = camera.project(x + 17 + wobble, 10, z);
+    if (!a || !b || a.fwd > 2600 || a.fwd < 300) continue;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
@@ -294,9 +300,9 @@ export function drawTargetRing(ctx, camera, center, radius, color, label, time, 
     const z = center.z + Math.sin(angle) * radius;
     const y = layout ? terrainHeight(layout, x, z) + 6 : center.y;
     const point = camera.project(x, y, z);
-    if (!point) return;
-    points.push(point);
+    if (point) points.push(point);
   }
+  if (points.length < 4) return;
   const pulse = 0.72 + Math.sin(time * 3.2) * 0.28;
   for (const [scale, alpha, width] of [[1, pulse, 5], [0.62, pulse * 0.85, 3]]) {
     ctx.strokeStyle = color;

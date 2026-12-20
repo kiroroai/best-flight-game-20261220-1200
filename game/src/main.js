@@ -151,7 +151,9 @@ function currentTarget() {
     ringLabel: "DROP RING",
     ringColor: "#ff7a3c",
     objective: "Drop on the fire line",
-    sub: `${state.front.name}. Teal marker predicts the fall. Space drops.`,
+    sub: state.stats.ringLead > 0
+      ? `Tower: wind ${state.front.wind} from the west. Aim upwind, Space drops.`
+      : `${state.front.name}. Teal marker predicts the fall. Space drops.`,
   };
 }
 
@@ -347,9 +349,9 @@ function drawFireGlow(ctx2, camera, width, height) {
   const center = fireCenter(state.fireLine);
   const point = camera.project(center.x, terrainHeight(state.layout, center.x, center.z) + 60, center.z);
   if (!point) return;
-  const radius = clamp(340 * point.scale, 60, 420);
+  const radius = clamp(230 * point.scale, 44, 300);
   const glow = ctx2.createRadialGradient(point.x, point.y, 10, point.x, point.y, radius);
-  const strength = 0.16 + state.sortie.dusk * 0.3;
+  const strength = 0.1 + state.sortie.dusk * 0.2;
   glow.addColorStop(0, `rgba(255,122,44,${strength})`);
   glow.addColorStop(1, "rgba(255,122,44,0)");
   ctx2.fillStyle = glow;
@@ -383,7 +385,7 @@ function renderFlying(width, height) {
   drawFireLine(ctx, camera, state.layout, state.fireLine, state.front, dusk, state.time);
 
   const target = updateObjective();
-  drawTargetRing(ctx, camera, target.point, target.kind === "lake" ? 330 : 260,
+  drawTargetRing(ctx, camera, target.point, target.kind === "lake" ? 330 : target.kind === "runway" ? 190 : 260,
     target.ringColor, target.ringLabel, state.time, state.layout);
   if (target.kind === "fire") {
     const lakePoint = { x: state.layout.lake.x, z: state.layout.lake.z };

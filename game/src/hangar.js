@@ -176,7 +176,7 @@ export function drawHangarScreen(ctx, width, height, state) {
   drawSortieList(ctx, 22 + mapW + 14, top, listW, mainH, state);
   drawRefitList(ctx, 22 + mapW + listW + 28, top, width - mapW - listW - 72, mainH, state);
   drawFeatsStrip(ctx, 22, top + mainH + 12, width - 44, 62, state);
-  text(ctx, "Tab switches list   W/S choose   Enter flies or fits refit   Scoop low over the lake, drop with Space",
+  text(ctx, "Tab switches list   W/S choose   Enter flies or fits refit   Scoop low over the lake ring, drop with Space",
     width / 2, height - 16, 14, "rgba(244,233,212,0.9)", "center", 400);
 }
 

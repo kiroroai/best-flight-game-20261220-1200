@@ -64,7 +64,7 @@ export class FirewatchAudio {
   updateEngine(throttle, speed, scooping, flying) {
     if (!this.context) return;
     const now = this.context.currentTime;
-    const targetGain = this.muted || !flying ? 0 : 0.028 + throttle * 0.075;
+    const targetGain = this.muted || !flying ? 0 : 0.022 + throttle * 0.062;
     this.engineGain.gain.setTargetAtTime(targetGain, now, 0.12);
     const baseFrequency = 52 + throttle * 58 + speed * 0.08;
     this.engineOscillators.forEach((osc, i) => {

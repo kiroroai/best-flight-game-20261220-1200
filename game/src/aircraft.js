@@ -119,8 +119,8 @@ export function applyHeatDamage(plane, heat, stats, dt) {
 // even in a shrunken contact sheet.
 export function drawWaterBomber(ctx, width, height, plane, time, dusk) {
   const cx = width / 2 + plane.roll * -34;
-  const cy = height * 0.7 + plane.pitch * 42;
-  const scale = Math.min(width, height) / 640;
+  const cy = height * 0.72 + plane.pitch * 42;
+  const scale = Math.min(width, height) / 700;
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(plane.roll * 0.52);

@@ -41,7 +41,7 @@ export function drawCompassTape(ctx, width, plane, targetBearing) {
   ctx.beginPath();
   ctx.roundRect(x + 6, 18, w - 12, 44, 8);
   ctx.clip();
-  const pxPerDeg = w / 90;
+  const pxPerDeg = w / 112;
   for (let deg = -60; deg <= 60; deg += 5) {
     const value = Math.round((heading + deg) / 5) * 5;
     const offset = ((value - heading + 540) % 360) - 180;
@@ -72,7 +72,11 @@ export function drawCompassTape(ctx, width, plane, targetBearing) {
   ctx.beginPath();
   ctx.moveTo(width / 2, 64); ctx.lineTo(width / 2 - 9, 52); ctx.lineTo(width / 2 + 9, 52);
   ctx.closePath(); ctx.fill();
-  label(ctx, `HDG ${String(Math.round(heading)).padStart(3, "0")}°`, width / 2, 88, 17, AMBER, "center");
+  ctx.fillStyle = PANEL;
+  ctx.beginPath();
+  ctx.roundRect(width / 2 - 58, 68, 116, 26, 7);
+  ctx.fill();
+  label(ctx, `HDG ${String(Math.round(heading)).padStart(3, "0")}°`, width / 2, 87, 17, AMBER, "center");
 }
 
 function drawTape(ctx, x, y, h, value, step, format, title, dangerBelow) {
@@ -82,10 +86,11 @@ function drawTape(ctx, x, y, h, value, step, format, title, dangerBelow) {
   ctx.beginPath();
   ctx.roundRect(x + 5, y + 28, 82, h - 62, 7);
   ctx.clip();
-  const pxPerUnit = (h - 70) / (step * 6);
+  const pxPerUnit = (h - 70) / (step * 7.5);
   const base = Math.round(value / step) * step;
-  for (let i = -4; i <= 4; i++) {
+  for (let i = -3; i <= 3; i++) {
     const tickValue = base + i * step;
+    if (tickValue < 0) continue;
     const ty = y + h / 2 - (tickValue - value) * pxPerUnit;
     ctx.strokeStyle = dangerBelow !== undefined && tickValue < dangerBelow ? EMBER : CREAM;
     ctx.lineWidth = 1.6;
@@ -166,8 +171,8 @@ export function drawEngineGauges(ctx, width, height, plane, stats) {
 export function drawSortiePanel(ctx, width, height, state) {
   const w = 268;
   const x = width - w - 18;
-  const y = height - 168;
-  panel(ctx, x, y, w, 150);
+  const y = height - 176;
+  panel(ctx, x, y, w, 158);
   label(ctx, state.sortie.name.toUpperCase(), x + 16, y + 28, 17, CREAM, "left");
   label(ctx, state.front.name, x + 16, y + 50, 13, AMBER, "left", 400);
   gaugeBar(ctx, x + 16, y + 82, w - 32, "FIRE CONTAINED", state.contained, EMBER,
@@ -177,12 +182,15 @@ export function drawSortiePanel(ctx, width, height, state) {
   const minutes = Math.floor(Math.max(0, state.clockLeft) / 60);
   const seconds = Math.floor(Math.max(0, state.clockLeft) % 60);
   label(ctx, `CLOCK ${minutes}:${String(seconds).padStart(2, "0")}   SCORE ${state.score}`,
-    x + w / 2, y + 146, 14, CREAM, "center");
+    x + w / 2, y + 148, 14, CREAM, "center");
 }
 
 export function drawObjectiveBanner(ctx, width, text, subtext) {
   ctx.font = "700 24px Georgia, serif";
-  const w = Math.max(ctx.measureText(text).width, 340) + 44;
+  const titleWidth = ctx.measureText(text).width;
+  ctx.font = "400 14px Georgia, serif";
+  const subWidth = subtext ? ctx.measureText(subtext).width : 0;
+  const w = Math.max(titleWidth, subWidth, 340) + 44;
   const x = width / 2 - w / 2;
   panel(ctx, x, 98, w, subtext ? 62 : 42);
   label(ctx, text, width / 2, 128, 24, CREAM, "center");
@@ -222,7 +230,7 @@ export function drawDropPrediction(ctx, point, plane) {
 export function drawFlightHud(ctx, width, height, state) {
   drawCompassTape(ctx, width, state.plane, state.targetBearing);
   drawSpeedAndAltitudeTapes(ctx, width, height, state.plane, state.stats);
-  drawArtificialHorizon(ctx, 150, height - 238, state.plane);
+  drawArtificialHorizon(ctx, 150, height - 252, state.plane);
   drawEngineGauges(ctx, width, height, state.plane, state.stats);
   drawSortiePanel(ctx, width, height, state);
   drawObjectiveBanner(ctx, width, state.objective, state.objectiveSub);
