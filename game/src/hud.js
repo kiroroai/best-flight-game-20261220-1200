@@ -109,8 +109,8 @@ function drawTape(ctx, x, y, h, value, step, format, title, dangerBelow) {
 }
 
 export function drawSpeedAndAltitudeTapes(ctx, width, height, plane, stats) {
-  const tapeHeight = Math.min(330, height * 0.46);
-  const y = height * 0.24;
+  const tapeHeight = Math.min(300, height * 0.42);
+  const y = Math.max(height * 0.24, 146);
   drawTape(ctx, 18, y, tapeHeight, plane.speed, 20, (v) => String(v), "KNOTS", stats.stallSpeed);
   drawTape(ctx, width - 110, y, tapeHeight, plane.alt, 100, (v) => String(v), "ALT m");
 }
@@ -227,14 +227,228 @@ export function drawDropPrediction(ctx, point, plane) {
   label(ctx, "DROP", point.x, point.y - 46, 13, TEAL, "center");
 }
 
+
+// Vertical speed in metres per second, from the same climb terms the flight
+// model integrates: pitch and speed, tank weight, throttle margin.
+export function verticalSpeed(plane) {
+  return plane.pitch * plane.speed * 1.35
+    - plane.tank * 0.16 * 42
+    + (plane.throttle - 0.55) * 26
+    - (plane.stalled ? 95 : 0);
+}
+
+function drawVsiGauge(ctx, width, height, plane) {
+  const x = 18;
+  const y = 14;
+  const w = 92;
+  const h = 118;
+  panel(ctx, x, y, w, h);
+  label(ctx, "VSI m/s", x + w / 2, y + 22, 13, AMBER, "center");
+  const cx = x + w / 2;
+  const cy = y + 70;
+  const radius = 34;
+  ctx.strokeStyle = "rgba(244,233,212,0.55)";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy, radius, Math.PI * 0.75, Math.PI * 2.25); ctx.stroke();
+  for (const value of [-20, -10, 0, 10, 20]) {
+    const angle = Math.PI * 0.75 + ((value + 20) / 40) * Math.PI * 1.5;
+    ctx.strokeStyle = value === 0 ? AMBER : CREAM;
+    ctx.lineWidth = value === 0 ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(angle) * (radius - 7), cy + Math.sin(angle) * (radius - 7));
+    ctx.lineTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+    ctx.stroke();
+    label(ctx, String(value), cx + Math.cos(angle) * (radius - 16),
+      cy + Math.sin(angle) * (radius - 16) + 4, 9, CREAM, "center", 400);
+  }
+  const vs = verticalSpeed(plane);
+  const clamped = clamp(vs, -20, 20);
+  const needle = Math.PI * 0.75 + ((clamped + 20) / 40) * Math.PI * 1.5;
+  ctx.strokeStyle = vs < -6 ? EMBER : TEAL;
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(needle) * (radius - 4), cy + Math.sin(needle) * (radius - 4));
+  ctx.stroke();
+  ctx.fillStyle = AMBER;
+  ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2); ctx.fill();
+  label(ctx, `${vs >= 0 ? "+" : ""}${vs.toFixed(0)}`, cx, y + h - 8, 15,
+    vs < -6 ? EMBER : CREAM, "center");
+}
+
+// Mini-map of the valley: lake, fire line, runway, target ring and the
+// bomber as a heading triangle. North is up.
+function drawMiniMap(ctx, width, height, state) {
+  const w = 152;
+  const h = 118;
+  const x = width - w - 18;
+  const y = 14;
+  panel(ctx, x, y, w, h);
+  label(ctx, "VALLEY", x + 12, y + 20, 12, AMBER, "left");
+  label(ctx, "N", x + w - 14, y + 20, 12, CREAM, "center");
+  const layout = state.layout;
+  const mapX = (wx) => x + w / 2 + ((wx + 350) / 4600) * w;
+  const mapY = (wz) => y + h / 2 + 8 - (wz / 4600) * h;
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(x + 5, y + 26, w - 10, h - 32, 7); ctx.clip();
+  ctx.fillStyle = "rgba(46,90,60,0.55)";
+  ctx.fillRect(x + 5, y + 26, w - 10, h - 32);
+  // Lake.
+  ctx.fillStyle = TEAL;
+  ctx.beginPath();
+  ctx.ellipse(mapX(layout.lake.x), mapY(layout.lake.z),
+    (layout.lake.rx / 4600) * w, (layout.lake.rz / 4600) * h, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Runway strip west of the lake.
+  ctx.strokeStyle = AMBER;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(mapX(layout.runway.x), mapY(layout.runway.z - layout.runway.length / 2));
+  ctx.lineTo(mapX(layout.runway.x), mapY(layout.runway.z + layout.runway.length / 2));
+  ctx.stroke();
+  // Burning cells along the ridge.
+  for (const cell of state.fireLine.cells) {
+    if (cell.intensity <= 0.04) continue;
+    ctx.fillStyle = EMBER;
+    ctx.beginPath();
+    ctx.arc(mapX(cell.x), mapY(cell.z), 2.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Target ring.
+  if (state.targetPoint) {
+    ctx.strokeStyle = state.targetKind === "lake" ? TEAL
+      : state.targetKind === "runway" ? AMBER : EMBER;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(mapX(state.targetPoint.x), mapY(state.targetPoint.z), 9, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // The bomber, nose along its heading.
+  const px = mapX(state.plane.x);
+  const py = mapY(state.plane.z);
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(state.plane.heading);
+  ctx.fillStyle = "#f2b705";
+  ctx.beginPath();
+  ctx.moveTo(0, -8); ctx.lineTo(5.5, 6); ctx.lineTo(0, 3); ctx.lineTo(-5.5, 6);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#22302a";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+
+// Lit cockpit strip for dusk sorties: three round amber gauges (attitude,
+// vertical speed, tank) on a dark glareshield panel under the windscreen.
+function drawCockpitStrip(ctx, width, height, state) {
+  const w = Math.min(600, width * 0.48);
+  const x = width / 2 - w / 2;
+  const y = height - 122;
+  const h = 86;
+  ctx.fillStyle = "rgba(14,18,20,0.94)";
+  ctx.beginPath();
+  ctx.moveTo(x, y + h);
+  ctx.lineTo(x + 26, y);
+  ctx.lineTo(x + w - 26, y);
+  ctx.lineTo(x + w, y + h);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(246,183,60,0.45)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  const gauges = [
+    { title: "ATTITUDE", cx: x + w * 0.2 },
+    { title: "VERT SPEED", cx: x + w * 0.5 },
+    { title: "TANK", cx: x + w * 0.8 },
+  ];
+  const cy = y + 35;
+  const radius = 27;
+  for (const gauge of gauges) {
+    ctx.save();
+    ctx.shadowColor = "rgba(246,183,60,0.75)";
+    ctx.shadowBlur = 13;
+    ctx.fillStyle = "#1c1710";
+    ctx.beginPath(); ctx.arc(gauge.cx, cy, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = AMBER;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(gauge.cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
+    label(ctx, gauge.title, gauge.cx, y + h - 13, 11, AMBER, "center");
+  }
+  // Attitude ball inside the first gauge.
+  const plane = state.plane;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(gauges[0].cx, cy, radius - 3, 0, Math.PI * 2); ctx.clip();
+  ctx.translate(gauges[0].cx, cy);
+  ctx.rotate(-plane.roll);
+  ctx.translate(0, plane.pitch * 46);
+  ctx.fillStyle = "#3d5a66";
+  ctx.fillRect(-radius, -radius - 14, radius * 2, radius + 14);
+  ctx.fillStyle = "#4a3826";
+  ctx.fillRect(-radius, 0, radius * 2, radius + 14);
+  ctx.strokeStyle = "#ffd98a";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-radius, 0); ctx.lineTo(radius, 0); ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = "#ffd98a";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(gauges[0].cx - 17, cy); ctx.lineTo(gauges[0].cx - 5, cy);
+  ctx.lineTo(gauges[0].cx, cy + 5); ctx.lineTo(gauges[0].cx + 5, cy);
+  ctx.lineTo(gauges[0].cx + 17, cy);
+  ctx.stroke();
+  // Vertical speed needle.
+  const vs = clamp(verticalSpeed(plane), -20, 20);
+  const needle = Math.PI * 0.75 + ((vs + 20) / 40) * Math.PI * 1.5;
+  for (const value of [-20, 0, 20]) {
+    const angle = Math.PI * 0.75 + ((value + 20) / 40) * Math.PI * 1.5;
+    ctx.strokeStyle = "#ffd98a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(gauges[1].cx + Math.cos(angle) * (radius - 8),
+      cy + Math.sin(angle) * (radius - 8));
+    ctx.lineTo(gauges[1].cx + Math.cos(angle) * (radius - 2),
+      cy + Math.sin(angle) * (radius - 2));
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "#ffb03c";
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(gauges[1].cx, cy);
+  ctx.lineTo(gauges[1].cx + Math.cos(needle) * (radius - 5),
+    cy + Math.sin(needle) * (radius - 5));
+  ctx.stroke();
+  label(ctx, `${verticalSpeed(plane) >= 0 ? "+" : ""}${verticalSpeed(plane).toFixed(0)}`,
+    gauges[1].cx, cy + 17, 12, "#ffd98a", "center");
+  // Tank arc.
+  ctx.strokeStyle = "rgba(87,196,186,0.35)";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(gauges[2].cx, cy, radius - 8, Math.PI * 0.75, Math.PI * 2.25);
+  ctx.stroke();
+  ctx.strokeStyle = TEAL;
+  ctx.beginPath();
+  ctx.arc(gauges[2].cx, cy, radius - 8, Math.PI * 0.75,
+    Math.PI * 0.75 + clamp(plane.tank, 0, 1) * Math.PI * 1.5);
+  ctx.stroke();
+  label(ctx, `${Math.round(plane.tank * 100)}%`, gauges[2].cx, cy + 5, 14, "#ffd98a", "center");
+}
+
 export function drawFlightHud(ctx, width, height, state) {
   drawCompassTape(ctx, width, state.plane, state.targetBearing);
+  drawVsiGauge(ctx, width, height, state.plane);
+  drawMiniMap(ctx, width, height, state);
   drawSpeedAndAltitudeTapes(ctx, width, height, state.plane, state.stats);
   drawArtificialHorizon(ctx, 150, height - 252, state.plane);
   drawEngineGauges(ctx, width, height, state.plane, state.stats);
   drawSortiePanel(ctx, width, height, state);
   drawObjectiveBanner(ctx, width, state.objective, state.objectiveSub);
   drawWarnings(ctx, width, height, state.plane, state.heat, state.stats);
+  if (state.sortie.dusk >= 0.65) drawCockpitStrip(ctx, width, height, state);
   label(ctx, "W/S pitch   A/D roll   Shift/Ctrl throttle   Space drop   P pause",
     width / 2, height - 14, 13, "rgba(244,233,212,0.85)", "center", 400);
 }

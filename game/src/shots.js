@@ -8,12 +8,12 @@ export const SHOT_POSES = {
     mode: "flying",
     time: 14.25,
     place(layout, plane) {
-      plane.x = layout.fire.x - 150;
-      plane.z = layout.fire.z - 880;
-      plane.alt = 255;
-      plane.heading = 0.05;
-      plane.pitch = 0.06;
-      plane.roll = -0.14;
+      plane.x = layout.fire.x - 500;
+      plane.z = layout.fire.z - 1470;
+      plane.alt = 302;
+      plane.heading = 0.33;
+      plane.pitch = 0.07;
+      plane.roll = -0.38;
       plane.speed = 132;
       plane.throttle = 0.78;
       plane.tank = 0.92;
@@ -31,7 +31,7 @@ export const SHOT_POSES = {
       plane.alt = 84;
       plane.heading = 0.02;
       plane.pitch = 0.02;
-      plane.roll = 0.08;
+      plane.roll = 0.12;
       plane.speed = 104;
       plane.throttle = 0.86;
       plane.tank = 0.27;
@@ -51,12 +51,12 @@ export const SHOT_POSES = {
     mode: "flying",
     time: 21.75,
     place(layout, plane) {
-      plane.x = layout.runway.x - 700;
-      plane.z = layout.runway.z - 900;
-      plane.alt = 322;
-      plane.heading = 0.6;
-      plane.pitch = -0.04;
-      plane.roll = 0.1;
+      plane.x = layout.runway.x - 950;
+      plane.z = layout.runway.z - 1150;
+      plane.alt = 382;
+      plane.heading = 0.48;
+      plane.pitch = -0.05;
+      plane.roll = 0.24;
       plane.speed = 112;
       plane.throttle = 0.62;
       plane.tank = 0.24;

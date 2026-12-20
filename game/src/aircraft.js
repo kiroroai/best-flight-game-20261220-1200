@@ -113,171 +113,262 @@ export function applyHeatDamage(plane, heat, stats, dt) {
   return damage > 0;
 }
 
-// The bomber from behind and slightly above: high wing, twin propellers,
-// boat hull with a visible water tank, wingtip pontoons, red tail band.
-// Sized to fill the lower centre of the frame so the aircraft is unmistakable
-// even in a shrunken contact sheet.
+// Where the bomber sits on screen. It flies low and off centre so the fire
+// ring, the lake and the runway stay visible ahead of it, and at dusk it
+// shifts left and shrinks to leave the lit runway clear on the right.
+export function planeScreenAnchor(width, height, plane, dusk) {
+  const night = dusk >= 0.65;
+  return {
+    cx: width * (night ? 0.365 : 0.465) + plane.roll * -22,
+    cy: height * (night ? 0.762 : 0.772) + plane.pitch * 34,
+    scale: (Math.min(width, height) / 1140) * (night ? 0.87 : 1),
+  };
+}
+
+// The bomber in a banked three-quarter chase view: camera behind and to the
+// left of the aircraft, nose up and away, tail nearer and lower. The near
+// wing sweeps long toward the lower left, the far wing foreshortens up to
+// the right, and the hull carries a lit top, a shaded belly side, cockpit
+// glass and the tank window, so it reads as a solid aircraft with depth
+// rather than a flat top-down shape.
 export function drawWaterBomber(ctx, width, height, plane, time, dusk) {
-  const cx = width / 2 + plane.roll * -34;
-  const cy = height * 0.72 + plane.pitch * 42;
-  const scale = Math.min(width, height) / 700;
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(plane.roll * 0.52);
-  ctx.scale(scale, scale);
-
-  // Soft shadow blob under the aircraft sells the altitude.
-  ctx.fillStyle = "rgba(18,26,20,0.28)";
-  ctx.beginPath();
-  ctx.ellipse(0, 118, 210, 26, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const yellow = dusk > 0.6 ? "#d99a10" : "#f2b705";
-  const yellowDark = dusk > 0.6 ? "#a8740c" : "#c98f04";
+  const { cx, cy, scale } = planeScreenAnchor(width, height, plane, dusk);
+  const yellow = dusk > 0.6 ? "#e0a212" : "#f6bc0a";
+  const yellowLight = dusk > 0.6 ? "#f2c14e" : "#ffd94a";
+  const yellowDark = dusk > 0.6 ? "#9a6d0a" : "#c98f04";
+  const belly = dusk > 0.6 ? "#6e4e08" : "#8a5f08";
   const red = "#c93a12";
   const ink = "#22302a";
 
-  // Tailplane and fin, behind the wing.
-  ctx.fillStyle = yellowDark;
+  // Aircraft shadow thrown onto the terrain below and to the right, shaped
+  // like the wing plan so the altitude reads at a glance.
+  ctx.save();
+  ctx.translate(cx + 196 * scale, cy + 142 * scale);
+  ctx.rotate(plane.roll * 0.5 - 0.1);
+  ctx.scale(scale, scale * 0.34);
+  ctx.fillStyle = dusk > 0.6 ? "rgba(6,10,14,0.5)" : "rgba(10,22,12,0.48)";
   ctx.beginPath();
-  ctx.moveTo(-118, 34); ctx.lineTo(118, 34); ctx.lineTo(96, 58); ctx.lineTo(-96, 58);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = red;
-  ctx.beginPath();
-  ctx.moveTo(-14, 44); ctx.lineTo(0, -64); ctx.lineTo(16, 44);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = "#f4e9d4";
-  ctx.font = "700 21px Georgia, serif";
-  ctx.textAlign = "center";
-  ctx.fillText("7", 1, 6);
+  ctx.moveTo(-330, 30); ctx.lineTo(-40, -46); ctx.lineTo(258, -150);
+  ctx.lineTo(268, -118); ctx.lineTo(30, 18); ctx.lineTo(66, 96);
+  ctx.lineTo(30, 112); ctx.lineTo(-6, 34); ctx.lineTo(-306, 82);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 
-  // Main wing, one long high wing with red tips.
-  ctx.fillStyle = yellow;
-  ctx.beginPath();
-  ctx.moveTo(-318, -34); ctx.lineTo(-58, -58); ctx.lineTo(58, -58); ctx.lineTo(318, -34);
-  ctx.lineTo(306, -8); ctx.lineTo(52, -26); ctx.lineTo(-52, -26); ctx.lineTo(-306, -8);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = red;
-  ctx.beginPath();
-  ctx.moveTo(-318, -34); ctx.lineTo(-262, -41); ctx.lineTo(-254, -14); ctx.lineTo(-306, -8);
-  ctx.closePath(); ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(318, -34); ctx.lineTo(262, -41); ctx.lineTo(254, -14); ctx.lineTo(306, -8);
-  ctx.closePath(); ctx.fill();
-  // Panel lines and aileron hinges.
-  ctx.strokeStyle = "rgba(90,60,10,0.55)";
-  ctx.lineWidth = 2;
-  for (const x of [-210, -130, 130, 210]) {
-    ctx.beginPath(); ctx.moveTo(x, -44 + Math.abs(x) * 0.03); ctx.lineTo(x, -16); ctx.stroke();
-  }
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(plane.roll * 0.82);
+  ctx.scale(scale, scale * (1 - plane.pitch * 0.22));
 
-  // Engine nacelles and spinning propellers.
-  for (const side of [-1, 1]) {
-    const ex = side * 128;
-    ctx.fillStyle = ink;
+  const poly = (points, fill) => {
+    ctx.fillStyle = fill;
     ctx.beginPath();
-    ctx.ellipse(ex, -34, 30, 24, 0, 0, Math.PI * 2);
+    ctx.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+    ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = yellowDark;
+  };
+
+  // Far wing first, foreshortened and a shade darker, red tip, small pontoon.
+  const farWing = ctx.createLinearGradient(0, -60, 260, -170);
+  farWing.addColorStop(0, yellow);
+  farWing.addColorStop(1, yellowDark);
+  poly([[-8, -78], [198, -128], [190, -98], [30, -38]], farWing);
+  poly([[152, -116], [198, -128], [190, -98], [146, -88]], red);
+  ctx.strokeStyle = "rgba(90,60,10,0.5)";
+  ctx.lineWidth = 2.5;
+  for (const t of [0.32, 0.58, 0.8]) {
     ctx.beginPath();
-    ctx.ellipse(ex, -28, 26, 17, 0, 0, Math.PI * 2);
-    ctx.fill();
-    const propAngle = time * (14 + plane.throttle * 26) * side;
-    ctx.strokeStyle = "rgba(30,34,36,0.75)";
-    ctx.lineWidth = 7;
-    for (let blade = 0; blade < 3; blade++) {
-      const angle = propAngle + (blade * Math.PI * 2) / 3;
-      ctx.beginPath();
-      ctx.moveTo(ex, -34);
-      ctx.lineTo(ex + Math.cos(angle) * 62, -34 + Math.sin(angle) * 62);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = "rgba(244,233,212,0.28)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(ex, -34, 62, 0, Math.PI * 2);
+    ctx.moveTo(-8 + 226 * t, -80 - 60 * t);
+    ctx.lineTo(30 + 178 * t, -38 - 70 * t);
     ctx.stroke();
-    ctx.fillStyle = red;
-    ctx.beginPath();
-    ctx.arc(ex, -34, 9, 0, Math.PI * 2);
-    ctx.fill();
   }
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(152, -86); ctx.lineTo(162, -50); ctx.stroke();
+  ctx.fillStyle = yellowDark;
+  ctx.beginPath(); ctx.ellipse(166, -32, 13, 27, 0.35, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = red;
+  ctx.beginPath(); ctx.ellipse(160, -48, 13, 9, 0.35, Math.PI, Math.PI * 2); ctx.fill();
 
-  // Boat hull fuselage, seen from behind and above.
-  const hull = ctx.createLinearGradient(0, -70, 0, 96);
-  hull.addColorStop(0, yellow);
-  hull.addColorStop(0.6, yellowDark);
-  hull.addColorStop(1, "#8a5f08");
+  // Far engine and its prop disc, seen edge-on at an angle.
+  drawEngine(ctx, 98, -92, 0.78, -0.42, time, plane.throttle, yellowDark, red, ink, dusk);
+
+  // Tailplane behind the hull and the tall red fin with the fleet number.
+  poly([[-46, 92], [30, 60], [112, 26], [122, 48], [44, 86], [-24, 116]], yellowDark);
+  poly([[56, 66], [98, -24], [120, -14], [104, 60]], red);
+  ctx.fillStyle = "#f4e9d4";
+  ctx.font = "700 24px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.save();
+  ctx.translate(94, 30);
+  ctx.rotate(0.1);
+  ctx.fillText("7", 0, 0);
+  ctx.restore();
+
+  // Boat hull: nose away at upper left, tail near at lower right. The
+  // gradient runs from the lit spine down the shaded side to the belly.
+  const hull = ctx.createLinearGradient(-70, -130, 80, 100);
+  hull.addColorStop(0, yellowLight);
+  hull.addColorStop(0.42, yellow);
+  hull.addColorStop(0.78, yellowDark);
+  hull.addColorStop(1, belly);
   ctx.fillStyle = hull;
   ctx.beginPath();
-  ctx.moveTo(-52, -52);
-  ctx.quadraticCurveTo(-64, 10, -44, 66);
-  ctx.quadraticCurveTo(-24, 96, 0, 98);
-  ctx.quadraticCurveTo(24, 96, 44, 66);
-  ctx.quadraticCurveTo(64, 10, 52, -52);
-  ctx.quadraticCurveTo(0, -72, -52, -52);
-  ctx.closePath(); ctx.fill();
-
-  // Cockpit glass at the front of the hull.
-  ctx.fillStyle = dusk > 0.6 ? "#ffd98a" : "#bfe0da";
-  ctx.beginPath();
-  ctx.ellipse(0, -46, 34, 17, 0, 0, Math.PI * 2);
+  ctx.moveTo(-96, -118);
+  ctx.quadraticCurveTo(-104, -146, -68, -154);
+  ctx.quadraticCurveTo(14, -112, 62, -14);
+  ctx.quadraticCurveTo(88, 40, 70, 84);
+  ctx.quadraticCurveTo(58, 108, 24, 104);
+  ctx.quadraticCurveTo(-26, 70, -62, -10);
+  ctx.quadraticCurveTo(-88, -60, -96, -118);
+  ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 3;
+  // Shaded belly side and a bright spine highlight sell the round hull.
+  ctx.fillStyle = "rgba(94,58,6,0.42)";
+  ctx.beginPath();
+  ctx.moveTo(-62, -10);
+  ctx.quadraticCurveTo(-26, 70, 24, 104);
+  ctx.quadraticCurveTo(58, 108, 70, 84);
+  ctx.quadraticCurveTo(44, 94, 2, 60);
+  ctx.quadraticCurveTo(-38, 20, -52, -28);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,240,190,0.75)";
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(-76, -142);
+  ctx.quadraticCurveTo(6, -106, 52, -20);
   ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(0, -63); ctx.lineTo(0, -29); ctx.stroke();
-
-  // Red cheatline and the water tank window with its level.
-  ctx.fillStyle = red;
-  ctx.fillRect(-50, 2, 100, 13);
-  ctx.fillStyle = "#22302a";
+  // Red cheatline running the length of the side.
+  ctx.strokeStyle = red;
+  ctx.lineWidth = 13;
   ctx.beginPath();
-  ctx.roundRect(-30, 26, 60, 52, 9);
-  ctx.fill();
+  ctx.moveTo(-80, -96);
+  ctx.quadraticCurveTo(-12, -52, 48, 30);
+  ctx.stroke();
+
+  // Cockpit glass wrapped at the nose, lit from inside at dusk.
+  ctx.save();
+  ctx.translate(-62, -116);
+  ctx.rotate(-0.62);
+  ctx.fillStyle = dusk > 0.6 ? "#ffd98a" : "#9fd4cc";
+  ctx.beginPath(); ctx.ellipse(0, 0, 31, 15, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(34,48,42,0.55)";
+  ctx.beginPath(); ctx.ellipse(9, 3, 20, 11, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.ellipse(0, 0, 31, 15, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-4, -17); ctx.lineTo(-4, 17); ctx.stroke();
+  ctx.restore();
+  // Cabin windows down the side.
+  ctx.fillStyle = dusk > 0.6 ? "rgba(255,217,138,0.95)" : "rgba(34,64,60,0.85)";
+  for (const [wx, wy] of [[-26, -82], [-8, -54], [8, -26]]) {
+    ctx.beginPath(); ctx.ellipse(wx, wy, 8, 6, -0.6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Water tank window on the hull side, level showing.
+  ctx.save();
+  ctx.translate(16, 40);
+  ctx.rotate(-0.58);
+  ctx.fillStyle = "#22302a";
+  ctx.beginPath(); ctx.roundRect(-27, -34, 54, 68, 10); ctx.fill();
   const tankLevel = clamp(plane.tank, 0, 1);
   if (tankLevel > 0.01) {
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(-23, -30, 46, 60, 8); ctx.clip();
     ctx.fillStyle = "#3fa7a0";
-    const fillHeight = 46 * tankLevel;
-    ctx.beginPath();
-    ctx.roundRect(-26, 74 - fillHeight, 52, fillHeight, 6);
-    ctx.fill();
-    ctx.fillStyle = "rgba(230,248,244,0.85)";
-    ctx.fillRect(-26, 74 - fillHeight, 52, 4);
+    ctx.fillRect(-23, 30 - 60 * tankLevel, 46, 60 * tankLevel);
+    ctx.fillStyle = "rgba(230,248,244,0.9)";
+    ctx.fillRect(-23, 30 - 60 * tankLevel, 46, 4);
+    ctx.restore();
   }
   ctx.strokeStyle = "#f4e9d4";
   ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.roundRect(-30, 26, 60, 52, 9);
-  ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(-27, -34, 54, 68, 10); ctx.stroke();
   ctx.fillStyle = "#f4e9d4";
-  ctx.font = "700 15px Georgia, serif";
-  ctx.fillText("TANK", 0, 20);
+  ctx.font = "700 13px Georgia, serif";
+  ctx.fillText("TANK", 0, -42);
+  ctx.restore();
 
-  // Wingtip pontoons on struts.
-  for (const side of [-1, 1]) {
-    const px = side * 238;
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.moveTo(px, -16); ctx.lineTo(px, 34); ctx.stroke();
-    ctx.fillStyle = yellowDark;
+  // Near wing last, long toward the lower left with a dark underside edge,
+  // panel lines and a red tip. This is the foreground depth cue.
+  poly([[-30, -22], [-316, 34], [-302, 68], [34, 18]], belly);
+  const nearWing = ctx.createLinearGradient(30, -40, -340, 80);
+  nearWing.addColorStop(0, yellowLight);
+  nearWing.addColorStop(0.55, yellow);
+  nearWing.addColorStop(1, yellowDark);
+  poly([[-30, -40], [-316, 18], [-302, 52], [34, 0]], nearWing);
+  poly([[-244, 4], [-316, 18], [-302, 52], [-232, 38]], red);
+  ctx.strokeStyle = "rgba(90,60,10,0.55)";
+  ctx.lineWidth = 2.5;
+  for (const t of [0.24, 0.46, 0.68, 0.86]) {
     ctx.beginPath();
-    ctx.ellipse(px, 48, 17, 30, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = red;
-    ctx.beginPath();
-    ctx.ellipse(px, 30, 17, 10, 0, 0, Math.PI);
-    ctx.fill();
+    ctx.moveTo(-30 - 286 * t, -40 + 58 * t);
+    ctx.lineTo(34 - 336 * t, 0 + 52 * t);
+    ctx.stroke();
   }
+  ctx.strokeStyle = "rgba(90,60,10,0.4)";
+  ctx.beginPath();
+  ctx.moveTo(-44, -22);
+  ctx.lineTo(-302, 40);
+  ctx.stroke();
 
-  // Navigation lights, lit at dusk.
-  const lampAlpha = 0.35 + dusk * 0.65;
-  ctx.fillStyle = `rgba(255,70,50,${lampAlpha})`;
-  ctx.beginPath(); ctx.arc(-312, -22, 7, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = `rgba(90,255,150,${lampAlpha})`;
-  ctx.beginPath(); ctx.arc(312, -22, 7, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = `rgba(255,240,200,${lampAlpha})`;
-  ctx.beginPath(); ctx.arc(0, 96, 6, 0, Math.PI * 2); ctx.fill();
+  // Near engine, prop disc and pontoon, all larger than their far twins.
+  drawEngine(ctx, -142, -12, 1.12, 0.3, time, plane.throttle, yellowDark, red, ink, dusk);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(-228, 38); ctx.lineTo(-238, 74); ctx.stroke();
+  ctx.fillStyle = yellow;
+  ctx.beginPath(); ctx.ellipse(-242, 100, 19, 38, 0.32, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(94,58,6,0.4)";
+  ctx.beginPath(); ctx.ellipse(-232, 108, 11, 30, 0.32, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = red;
+  ctx.beginPath(); ctx.ellipse(-250, 78, 18, 12, 0.32, Math.PI, Math.PI * 2); ctx.fill();
 
+  // Navigation lights: red on the near tip, green on the far tip, white
+  // at the tail, all glowing harder as dusk deepens.
+  const lampAlpha = 0.4 + dusk * 0.6;
+  const lamp = (x, y, color) => {
+    ctx.fillStyle = color.replace("A", String(lampAlpha * 0.32));
+    ctx.beginPath(); ctx.arc(x, y, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = color.replace("A", String(lampAlpha));
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+  };
+  lamp(-310, 34, "rgba(255,70,50,A)");
+  lamp(194, -112, "rgba(90,255,150,A)");
+  lamp(52, 98, "rgba(255,240,200,A)");
+
+  ctx.restore();
+}
+
+function drawEngine(ctx, ex, ey, size, tilt, time, throttle, yellowDark, red, ink, dusk) {
+  ctx.save();
+  ctx.translate(ex, ey);
+  ctx.rotate(tilt);
+  ctx.scale(size, size);
+  // Prop disc as a tall ellipse: the blade circle seen at an angle.
+  ctx.fillStyle = "rgba(244,233,212,0.13)";
+  ctx.beginPath(); ctx.ellipse(0, 0, 21, 66, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(244,233,212,0.4)";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.ellipse(0, 0, 21, 66, 0, 0, Math.PI * 2); ctx.stroke();
+  const propAngle = time * (14 + throttle * 26);
+  ctx.strokeStyle = "rgba(30,34,36,0.8)";
+  ctx.lineWidth = 7;
+  ctx.lineCap = "round";
+  for (let blade = 0; blade < 3; blade++) {
+    const angle = propAngle + (blade * Math.PI * 2) / 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(angle) * 19, Math.sin(angle) * 62);
+    ctx.stroke();
+  }
+  ctx.fillStyle = ink;
+  ctx.beginPath(); ctx.ellipse(0, 0, 27, 21, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = yellowDark;
+  ctx.beginPath(); ctx.ellipse(4, 5, 22, 15, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = dusk > 0.6 ? "#ffd98a" : red;
+  ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }

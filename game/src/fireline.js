@@ -3,6 +3,7 @@
 // darkens cells. The drop point is predicted from speed, altitude and wind,
 // so a good pilot aims the ring, not the flames.
 
+import { planeScreenAnchor } from "./aircraft.js";
 import { clamp, seededRandom, terrainHeight } from "./world.js";
 
 export function makeFireLine(layout, sortie) {
@@ -180,19 +181,21 @@ function drawFlameCell(ctx, base, cell, time) {
 }
 
 function drawSmokeColumn(ctx, camera, cell, groundY, front, dusk, time) {
-  const puffs = 4;
+  // Tall columns that clear the ridge and stand against the sky, widening
+  // and thinning as they rise and drift with the front wind.
+  const puffs = 5;
   for (let i = 0; i < puffs; i++) {
-    const rise = ((time * 26 + i * 64 + cell.index * 29) % 380);
-    const drift = front.wind * rise * 0.045;
-    const point = camera.project(cell.x + drift, groundY + 70 + rise, cell.z);
+    const rise = ((time * 34 + i * 128 + cell.index * 41) % 620);
+    const drift = front.wind * rise * 0.07;
+    const point = camera.project(cell.x + drift, groundY + 80 + rise, cell.z);
     if (!point) continue;
-    const radius = (20 + rise * 0.12) * point.scale;
-    const alpha = 0.13 * (1 - rise / 420) * cell.intensity + 0.02;
+    const radius = (24 + rise * 0.115) * point.scale;
+    const alpha = (0.3 * (1 - rise / 700) + 0.05) * cell.intensity;
     ctx.fillStyle = dusk > 0.6
-      ? `rgba(52,46,58,${alpha + 0.08})`
-      : `rgba(96,92,88,${alpha})`;
+      ? `rgba(58,48,60,${alpha + 0.12})`
+      : `rgba(92,86,80,${alpha})`;
     ctx.beginPath();
-    ctx.arc(point.x, point.y, Math.max(2, radius), 0, Math.PI * 2);
+    ctx.arc(point.x, point.y, Math.max(3, radius), 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -217,22 +220,84 @@ export function drawWaterCurtain(ctx, camera, drop, time) {
   }
 }
 
-export function drawScoopSpray(ctx, camera, plane, active, time) {
-  if (!active) return;
+// Scoop spray in screen space, anchored to the bomber: two white plumes
+// thrown back and outward from the pontoons, a foam wake between them and
+// expanding ripple rings on the lake surface under the hull.
+export function drawScoopSpray(ctx, camera, plane, active, time, width, height, dusk) {
+  if (!active || !width) return;
+  const { cx, cy, scale } = planeScreenAnchor(width, height, plane, dusk);
   const rng = seededRandom(517);
-  ctx.strokeStyle = "rgba(230,248,244,0.6)";
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 36; i++) {
-    const side = i % 2 === 0 ? -1 : 1;
-    const back = -36 + rng() * 92;
-    const x = plane.x - Math.sin(plane.heading) * back + Math.cos(plane.heading) * side * (22 + rng() * 42);
-    const z = plane.z - Math.cos(plane.heading) * back - Math.sin(plane.heading) * side * (22 + rng() * 42);
-    const a = camera.project(x, plane.alt - 1.2, z);
-    const b = camera.project(x, plane.alt + 0.4 + rng() * 1.4 + Math.sin(time * 14 + i) * 0.4, z);
-    if (!a || !b || a.fwd < 42) continue;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(plane.roll * 0.82);
+  ctx.scale(scale, scale);
+
+  // Ripple rings spreading on the water below the hull.
+  for (let ring = 0; ring < 4; ring++) {
+    const phase = (time * 0.55 + ring * 0.27) % 1;
+    ctx.strokeStyle = `rgba(230,248,244,${0.55 * (1 - phase)})`;
+    ctx.lineWidth = 5 - phase * 2.5;
     ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
+    ctx.ellipse(6, 196, 90 + phase * 330, 20 + phase * 66, -0.04, 0, Math.PI * 2);
     ctx.stroke();
   }
+  // Foam wake trailing behind and below the hull.
+  const wake = ctx.createLinearGradient(0, 90, 0, 300);
+  wake.addColorStop(0, "rgba(240,252,248,0.42)");
+  wake.addColorStop(1, "rgba(190,232,226,0)");
+  ctx.fillStyle = wake;
+  ctx.beginPath();
+  ctx.moveTo(-58, 96);
+  ctx.quadraticCurveTo(-150, 210, -235, 300);
+  ctx.lineTo(215, 300);
+  ctx.quadraticCurveTo(130, 205, 62, 96);
+  ctx.quadraticCurveTo(0, 128, -58, 96);
+  ctx.closePath();
+  ctx.fill();
+
+  // The two pontoon plumes: near pontoon low left, far pontoon up right.
+  const plumes = [
+    { x: -242, y: 118, dirX: -1, length: 330, lift: 150 },
+    { x: 166, y: -8, dirX: 1, length: 250, lift: 96 },
+  ];
+  for (const plume of plumes) {
+    // Solid spray sheet under the droplets.
+    const sheet = ctx.createLinearGradient(plume.x, plume.y,
+      plume.x + plume.dirX * plume.length, plume.y + plume.lift);
+    sheet.addColorStop(0, "rgba(246,253,250,0.85)");
+    sheet.addColorStop(1, "rgba(210,240,236,0)");
+    ctx.fillStyle = sheet;
+    ctx.beginPath();
+    ctx.moveTo(plume.x, plume.y - 14);
+    ctx.quadraticCurveTo(
+      plume.x + plume.dirX * plume.length * 0.45, plume.y - plume.lift * 0.55,
+      plume.x + plume.dirX * plume.length, plume.y + plume.lift * 0.55);
+    ctx.quadraticCurveTo(
+      plume.x + plume.dirX * plume.length * 0.5, plume.y + plume.lift * 0.62,
+      plume.x + plume.dirX * 26, plume.y + 30);
+    ctx.closePath();
+    ctx.fill();
+    // Droplets along the arc, thinning and shrinking with distance.
+    for (let i = 0; i < 90; i++) {
+      const t = rng();
+      const arcX = plume.x + plume.dirX * plume.length * t;
+      const arcY = plume.y - Math.sin(t * Math.PI * 0.82) * plume.lift
+        + t * t * plume.lift * 1.15 + (rng() - 0.5) * (16 + t * 74);
+      const radius = (2 + rng() * 7) * (1 - t * 0.45);
+      ctx.fillStyle = `rgba(244,252,249,${0.9 - t * 0.55})`;
+      ctx.beginPath();
+      ctx.arc(arcX + (rng() - 0.5) * 22, arcY, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Mist cloud where the plume lands back on the lake.
+    for (let i = 0; i < 7; i++) {
+      const mx = plume.x + plume.dirX * plume.length * (0.72 + rng() * 0.3);
+      const my = plume.y + plume.lift * (0.5 + rng() * 0.35);
+      ctx.fillStyle = "rgba(236,250,246,0.28)";
+      ctx.beginPath();
+      ctx.ellipse(mx, my, 34 + rng() * 42, 13 + rng() * 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 }

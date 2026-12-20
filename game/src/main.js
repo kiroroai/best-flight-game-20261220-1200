@@ -392,7 +392,7 @@ function renderFlying(width, height) {
     drawTargetRing(ctx, camera, lakePoint, 330, "rgba(87,196,186,0.55)", "", state.time, state.layout);
   }
 
-  drawScoopSpray(ctx, camera, plane, plane.scooping, state.time);
+  drawScoopSpray(ctx, camera, plane, plane.scooping, state.time, width, height, dusk);
   drawWaterCurtain(ctx, camera, state.waterCurtain, state.time);
   drawWaterBomber(ctx, width, height, plane, state.time, dusk);
 

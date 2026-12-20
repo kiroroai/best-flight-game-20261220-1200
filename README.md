@@ -23,7 +23,9 @@ clock runs out, or the heat takes the hull apart.
 - A flight model with throttle, pitch, roll, stall, wind drift, smoke
   turbulence, fuel burn, heat damage and runway landings for repair.
 - Lit instruments: compass tape with heading, speed and altitude tapes,
-  artificial horizon, throttle, fuel, tank and hull gauges.
+  artificial horizon, vertical speed gauge, valley mini-map with lake,
+  fire line, runway and target ring, throttle, fuel, tank and hull
+  gauges, plus a lit cockpit gauge strip and PAPI runway lights at dusk.
 - WebAudio sound made in code: twin engines, scoop water, drop whoosh,
   stall alarm, radio clicks and a hangar bell. No audio files.
 
