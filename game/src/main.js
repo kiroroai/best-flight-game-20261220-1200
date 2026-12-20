@@ -18,7 +18,8 @@ import {
 } from "./missions.js";
 import { readShotPose } from "./shots.js";
 import {
-  clamp, drawGroundTiles, drawHomeRunway, drawPineForest, drawSkyAndRidges,
+  clamp, drawGroundTiles, drawHomeRunway, drawPineForest, drawRunwayLights,
+  drawSkyAndRidges,
   drawTargetRing, isOverLake, makeChaseCamera, makeValleyLayout, seededRandom,
   terrainHeight,
 } from "./world.js";
@@ -127,7 +128,12 @@ function currentTarget() {
   if (plane.fuel < 0.32 || plane.hull < 0.3) {
     return {
       kind: "runway",
-      point: { x: layout.runway.x, z: layout.runway.z },
+      // Aim at the touchdown zone, a third of the way down the strip,
+      // where the PAPI units sit, not at the middle of the runway.
+      point: {
+        x: layout.runway.x,
+        z: layout.runway.z - layout.runway.length / 2 + 370,
+      },
       ringLabel: "RUNWAY HOME",
       ringColor: "#f6b73c",
       objective: "Bring her home to the runway",
@@ -381,11 +387,12 @@ function renderFlying(width, height) {
   drawGroundTiles(ctx, camera, state.layout, state.sortie, plane, dusk, state.time);
   drawHomeRunway(ctx, camera, state.layout, dusk, state.stats.nightVision > 0);
   drawPineForest(ctx, camera, state.layout, dusk);
+  drawRunwayLights(ctx, camera, state.layout, dusk, state.stats.nightVision > 0);
   drawFireGlow(ctx, camera, width, height);
   drawFireLine(ctx, camera, state.layout, state.fireLine, state.front, dusk, state.time);
 
   const target = updateObjective();
-  drawTargetRing(ctx, camera, target.point, target.kind === "lake" ? 330 : target.kind === "runway" ? 190 : 260,
+  drawTargetRing(ctx, camera, target.point, target.kind === "lake" ? 330 : target.kind === "runway" ? 100 : 260,
     target.ringColor, target.ringLabel, state.time, state.layout);
   if (target.kind === "fire") {
     const lakePoint = { x: state.layout.lake.x, z: state.layout.lake.z };
@@ -394,7 +401,14 @@ function renderFlying(width, height) {
 
   drawScoopSpray(ctx, camera, plane, plane.scooping, state.time, width, height, dusk);
   drawWaterCurtain(ctx, camera, state.waterCurtain, state.time);
-  drawWaterBomber(ctx, width, height, plane, state.time, dusk);
+  // On a straight final the camera sits square behind the bomber: lined
+  // up on the runway centreline, heading north down the strip, wings
+  // level. That state gets the rear approach view of the aircraft.
+  const headingOff = Math.abs(((plane.heading + Math.PI) % (Math.PI * 2)) - Math.PI);
+  const onFinal = Math.abs(plane.x - state.layout.runway.x) < 220
+    && plane.z < state.layout.runway.z + state.layout.runway.length / 2
+    && headingOff < 0.22 && Math.abs(plane.roll) < 0.18;
+  drawWaterBomber(ctx, width, height, plane, state.time, dusk, onFinal);
 
   // Predicted fall marker, projected on the ground ahead.
   if (plane.tank > 0.04) {

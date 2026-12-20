@@ -23,8 +23,11 @@ export function lerp(a, b, t) {
 }
 
 export function mixColor(hexA, hexB, t) {
-  const pa = [1, 3, 5].map((i) => parseInt(hexA.slice(i, i + 2), 16));
-  const pb = [1, 3, 5].map((i) => parseInt(hexB.slice(i, i + 2), 16));
+  const parse = (color) => (color.startsWith("rgb")
+    ? color.match(/\d+/g).slice(0, 3).map(Number)
+    : [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)));
+  const pa = parse(hexA);
+  const pb = parse(hexB);
   const mixed = pa.map((v, i) => Math.round(lerp(v, pb[i], clamp(t, 0, 1))));
   return `rgb(${mixed[0]},${mixed[1]},${mixed[2]})`;
 }
@@ -34,15 +37,32 @@ export function makeValleyLayout(sortie, sortieIndex) {
   const lake = { x: 0, z: -sortie.lakeGap * 0.42, rx: 760, rz: 430 };
   const fire = { x: 120, z: sortie.lakeGap * 0.62, angle: -0.16, length: 1500 };
   const runway = { x: -1650, z: -sortie.lakeGap * 0.42, length: 1150, width: 90, heading: 0 };
+  // Pines grow in stands, not on a scatter grid: most trees cluster
+  // around seeded grove centres with clearings between them, the rest
+  // fill in singly. Near stands read dense and tall in the foreground.
+  const groves = [];
+  for (let i = 0; i < 110; i++) {
+    groves.push({ x: (rng() - 0.5) * 6200, z: (rng() - 0.5) * 6200 + 200, spread: 130 + rng() * 330 });
+  }
   const trees = [];
-  for (let i = 0; i < 2700; i++) {
-    const x = (rng() - 0.5) * 6400;
-    const z = (rng() - 0.5) * 6400 + 200;
-    trees.push({ x, z, size: 11 + rng() * 31, shade: rng() });
+  for (let i = 0; i < 5400; i++) {
+    let x;
+    let z;
+    if (rng() < 0.68) {
+      const grove = groves[Math.floor(rng() * groves.length)];
+      const angle = rng() * Math.PI * 2;
+      const radius = Math.sqrt(rng()) * grove.spread;
+      x = grove.x + Math.cos(angle) * radius;
+      z = grove.z + Math.sin(angle) * radius;
+    } else {
+      x = (rng() - 0.5) * 6400;
+      z = (rng() - 0.5) * 6400 + 200;
+    }
+    trees.push({ x, z, size: 15 + rng() * 38, shade: rng() });
   }
   const rocks = [];
-  for (let i = 0; i < 130; i++) {
-    rocks.push({ x: (rng() - 0.5) * 6000, z: (rng() - 0.5) * 6000, size: 8 + rng() * 26, shade: rng() });
+  for (let i = 0; i < 240; i++) {
+    rocks.push({ x: (rng() - 0.5) * 6000, z: (rng() - 0.5) * 6000, size: 9 + rng() * 34, shade: rng() });
   }
   return { lake, fire, runway, trees, rocks, seed: 7300 + sortieIndex * 977 };
 }
@@ -171,13 +191,20 @@ function groundTileColor(layout, sortie, x, z, dusk) {
     (z - layout.lake.z) / layout.lake.rz);
   if (lakeDist < 1.03) return mixColor("#6f7a4e", "#3f4238", dusk);
   const height = terrainHeight(layout, x, z);
-  // Patchy ground: dry meadow, deep pine floor and rocky benches drift
-  // across the valley in broad seeded patches, not a checker quilt.
+  // Continuous ground colour: meadow, pine floor and rocky bench blend
+  // into each other by a smooth seeded field, so neighbouring tiles
+  // differ by a shade instead of jumping between flat categories. That
+  // is what kills the visible ground grid.
   const patch = Math.sin(x * 0.0011 + z * 0.0006) + Math.cos(z * 0.0013 - x * 0.0004)
-    + Math.sin((x - z) * 0.00045) * 0.7;
-  if (height > 400) return mixColor(patch > 0.4 ? "#85755f" : "#6d5f4c", "#453d4c", dusk);
-  if (height > 250) return mixColor(patch > 0.7 ? "#5d7a42" : patch < -0.8 ? "#37542f" : "#46683c", "#24362c", dusk);
-  return mixColor(patch > 0.9 ? "#5f7f45" : patch < -0.9 ? "#274e31" : "#33633e", "#1c3328", dusk);
+    + Math.sin((x - z) * 0.00045) * 0.7 + Math.sin(x * 0.00023 - z * 0.00031) * 0.8;
+  const meadowShare = clamp(0.5 + patch * 0.22, 0, 1);
+  const lowland = mixColor("#274e31", "#64854a", meadowShare);
+  const upland = mixColor("#37542f", "#5d7a42", meadowShare);
+  const bench = mixColor("#6d5f4c", "#8a7a62", meadowShare);
+  const byHeight = height < 250
+    ? mixColor(lowland, upland, clamp((height - 120) / 180, 0, 1))
+    : mixColor(upland, bench, clamp((height - 280) / 220, 0, 1));
+  return mixColor(byHeight, "#1e3429", dusk * 0.72);
 }
 
 export function drawGroundTiles(ctx, camera, layout, sortie, plane, dusk, time) {
@@ -217,7 +244,136 @@ export function drawGroundTiles(ctx, camera, layout, sortie, plane, dusk, time) 
       ctx.fill();
     }
   }
+  drawOrganicPatches(ctx, camera, layout, dusk);
+  drawLakeShore(ctx, camera, layout, dusk);
+  drawRocks(ctx, camera, layout, dusk);
   drawLakeGlints(ctx, camera, layout, dusk, time);
+}
+
+// Soft organic ground patches laid over the tile field: pale meadow,
+// grey-brown rock benches and dark burn scars along the fire ridge.
+// Each is a seeded world ellipse projected flat on the terrain, drawn
+// far to near, so the ground reads as land cover, not a tile grid.
+function drawOrganicPatches(ctx, camera, layout, dusk) {
+  const rng = seededRandom(layout.seed + 97);
+  const patches = [];
+  for (let i = 0; i < 300; i++) {
+    const x = (rng() - 0.5) * 6200;
+    const z = (rng() - 0.5) * 6200 + 200;
+    const kind = rng();
+    patches.push({ x, z, size: 130 + rng() * 380, kind, squash: 0.24 + rng() * 0.2 });
+  }
+  // Burn scars hug the fire line: blackened ground under the ridge.
+  for (let i = 0; i < 46; i++) {
+    const along = (rng() - 0.5) * layout.fire.length;
+    const x = layout.fire.x + Math.cos(layout.fire.angle) * along + (rng() - 0.5) * 260;
+    const z = layout.fire.z + Math.sin(layout.fire.angle) * along + (rng() - 0.5) * 260;
+    patches.push({ x, z, size: 90 + rng() * 240, kind: 0.97, squash: 0.22 + rng() * 0.16 });
+  }
+  const visible = [];
+  for (const patch of patches) {
+    if (isOverLake(layout, patch.x, patch.z)) continue;
+    if (Math.abs(patch.x - layout.runway.x) < 240
+      && Math.abs(patch.z - layout.runway.z) < layout.runway.length / 2 + 260) continue;
+    const point = camera.project(patch.x, terrainHeight(layout, patch.x, patch.z) + 3, patch.z);
+    if (!point || point.fwd < 120 || point.fwd > 3000) continue;
+    if (point.x < -420 || point.x > 1700) continue;
+    visible.push({ patch, point });
+  }
+  visible.sort((a, b) => b.point.fwd - a.point.fwd);
+  for (const { patch, point } of visible) {
+    const rx = patch.size * point.scale;
+    if (rx < 7) continue;
+    const color = patch.kind > 0.92
+      ? mixColor("#241d18", "#17141c", dusk)
+      : patch.kind > 0.68
+        ? mixColor("#7d6f58", "#463f4c", dusk)
+        : patch.kind > 0.4
+          ? mixColor("#6d8a4c", "#2c4430", dusk)
+          : mixColor("#1f4630", "#142a20", dusk);
+    ctx.globalAlpha = patch.kind > 0.92 ? 0.34 : 0.22;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(point.x, point.y, rx, Math.max(2, rx * patch.squash), 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// The lake as one smooth shoreline: a pale shore band, then the water
+// body with a lighter heart, projected from the lake ellipse itself so
+// no tile corners show along the edge.
+function drawLakeShore(ctx, camera, layout, dusk) {
+  const center = camera.project(layout.lake.x, 10, layout.lake.z);
+  if (!center || center.fwd < 90 || center.fwd > 3200) return;
+  if (center.x < -500 || center.x > 1780) return;
+  const ringPoints = (scale) => {
+    const points = [];
+    let valid = 0;
+    for (let i = 0; i < 56; i++) {
+      const angle = (i / 56) * Math.PI * 2;
+      const x = layout.lake.x + Math.cos(angle) * layout.lake.rx * scale;
+      const z = layout.lake.z + Math.sin(angle) * layout.lake.rz * scale;
+      const point = camera.project(x, 9, z);
+      if (point) valid++;
+      points.push(point);
+    }
+    return { points, valid };
+  };
+  const shore = ringPoints(1.08);
+  if (shore.valid < 30) return;
+  const fillRing = (points, fill, alpha) => {
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    let started = false;
+    for (const point of points) {
+      if (!point) continue;
+      if (!started) { ctx.moveTo(point.x, point.y); started = true; }
+      else ctx.lineTo(point.x, point.y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  };
+  fillRing(shore.points, mixColor("#8a8a5c", "#4a463c", dusk), 0.9);
+  fillRing(ringPoints(1).points, mixColor("#2a7f7a", "#173f4d", dusk), 1);
+  fillRing(ringPoints(0.7).points, mixColor("#3d9a92", "#1f5266", dusk), 0.35);
+}
+
+// Grey boulders scattered on the benches, lit on the sun side.
+function drawRocks(ctx, camera, layout, dusk) {
+  const visible = [];
+  for (const rock of layout.rocks) {
+    if (isOverLake(layout, rock.x, rock.z) || isOverRunway(layout, rock.x, rock.z)) continue;
+    const point = camera.project(rock.x, terrainHeight(layout, rock.x, rock.z), rock.z);
+    if (!point || point.fwd < 90 || point.fwd > 2200) continue;
+    if (point.x < -90 || point.x > 1370) continue;
+    visible.push({ rock, point });
+  }
+  visible.sort((a, b) => b.point.fwd - a.point.fwd);
+  for (const { rock, point } of visible) {
+    const w = Math.min(84, rock.size * point.scale * 1.05);
+    if (w < 3) continue;
+    const h = w * 0.46;
+    ctx.fillStyle = mixColor(rock.shade > 0.5 ? "#5d574e" : "#4c4740", "#322f3a", dusk);
+    ctx.beginPath();
+    ctx.moveTo(point.x - w, point.y);
+    ctx.lineTo(point.x - w * 0.45, point.y - h);
+    ctx.lineTo(point.x + w * 0.3, point.y - h * 1.15);
+    ctx.lineTo(point.x + w, point.y - h * 0.25);
+    ctx.lineTo(point.x + w * 0.7, point.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = mixColor("rgba(214,202,176,0.2)", "rgba(190,160,140,0.15)", dusk);
+    ctx.beginPath();
+    ctx.moveTo(point.x - w * 0.45, point.y - h);
+    ctx.lineTo(point.x + w * 0.3, point.y - h * 1.15);
+    ctx.lineTo(point.x + w * 0.05, point.y - h * 0.62);
+    ctx.lineTo(point.x - w * 0.28, point.y - h * 0.58);
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 function drawLakeGlints(ctx, camera, layout, dusk, time) {
@@ -244,14 +400,21 @@ export function drawPineForest(ctx, camera, layout, dusk) {
   const visible = [];
   for (const tree of layout.trees) {
     if (isOverLake(layout, tree.x, tree.z) || isOverRunway(layout, tree.x, tree.z)) continue;
+    // Keep the approach corridor and the strip itself clear of pines, so
+    // nothing stands in front of the runway on final. The clearing runs
+    // wider on the left, where the PAPI row sits beside the touchdown
+    // zone and must stay readable from the cockpit.
+    if (tree.x > layout.runway.x - 370 && tree.x < layout.runway.x + 270
+      && tree.z > layout.runway.z - layout.runway.length / 2 - 1050
+      && tree.z < layout.runway.z + layout.runway.length / 2 + 160) continue;
     const point = camera.project(tree.x, terrainHeight(layout, tree.x, tree.z), tree.z);
     if (!point || point.fwd > 2400) continue;
-    if (point.x < -80 || point.x > 1400) continue;
+    if (point.x < -140 || point.x > 1460) continue;
     visible.push({ tree, point });
   }
   visible.sort((a, b) => b.point.fwd - a.point.fwd);
   for (const { tree, point } of visible) {
-    const h = tree.size * point.scale * 1.7;
+    const h = Math.min(390, tree.size * point.scale * 2.05);
     if (h < 3) continue;
     const w = h * 0.36;
     // Ground shadow first, then three stacked canopy tiers with a lit side,
@@ -262,8 +425,19 @@ export function drawPineForest(ctx, camera, layout, dusk) {
       ctx.ellipse(point.x + w * 0.55, point.y + 1, w * 0.95, Math.max(1.5, h * 0.055), 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    const dark = mixColor(tree.shade > 0.66 ? "#173c28" : tree.shade > 0.33 ? "#1e4630" : "#27543a", "#12241f", dusk);
-    const lit = mixColor(tree.shade > 0.5 ? "#356b45" : "#2e5f3e", "#1a2f28", dusk);
+    // Canopy colour wanders tree to tree: blue-green in shadowed stands,
+    // yellow-green where the light catches, a few dry olive crowns.
+    const dark = mixColor(
+      tree.shade > 0.82 ? "#4a5c2e"
+        : tree.shade > 0.62 ? "#173c28"
+          : tree.shade > 0.42 ? "#1e4630"
+            : tree.shade > 0.2 ? "#27543a" : "#1c4a42",
+      "#12241f", dusk);
+    const lit = mixColor(
+      tree.shade > 0.82 ? "#7a8a42"
+        : tree.shade > 0.55 ? "#3d7a4a"
+          : tree.shade > 0.3 ? "#356b45" : "#2e6b52",
+      "#1a2f28", dusk);
     for (let tier = 0; tier < 3; tier++) {
       const tierBase = point.y - h * tier * 0.3;
       const tierTop = point.y - h * (0.52 + tier * 0.24);
@@ -292,6 +466,24 @@ export function drawPineForest(ctx, camera, layout, dusk) {
 
 export function drawHomeRunway(ctx, camera, layout, dusk, lampsOn) {
   const r = layout.runway;
+  // Cleared dirt apron around the strip, so the runway sits in a worked
+  // clearing among the pines instead of floating on the green.
+  const apron = [
+    [r.x - r.width / 2 - 190, r.z - r.length / 2 - 80],
+    [r.x + r.width / 2 + 95, r.z - r.length / 2 - 80],
+    [r.x + r.width / 2 + 95, r.z + r.length / 2 + 80],
+    [r.x - r.width / 2 - 190, r.z + r.length / 2 + 80],
+  ].map(([x, z]) => camera.project(x, 24, z));
+  if (apron.every((c) => c)) {
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = mixColor("#6b5f45", "#403a44", dusk);
+    ctx.beginPath();
+    ctx.moveTo(apron[0].x, apron[0].y);
+    for (let i = 1; i < 4; i++) ctx.lineTo(apron[i].x, apron[i].y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
   const corners = [
     [r.x - r.width / 2, r.z - r.length / 2], [r.x + r.width / 2, r.z - r.length / 2],
     [r.x + r.width / 2, r.z + r.length / 2], [r.x - r.width / 2, r.z + r.length / 2],
@@ -312,27 +504,69 @@ export function drawHomeRunway(ctx, camera, layout, dusk, lampsOn) {
     ctx.lineWidth = Math.max(1.6, a.scale * 3);
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   }
-  // Threshold stripes and centreline dashes.
+  // Threshold piano stripes: six white bars running down the strip from
+  // the near end, the marking a pilot reads first on final.
+  ctx.fillStyle = mixColor("#f4e9d4", "#e8d9b8", dusk);
+  for (let i = 0; i < 6; i++) {
+    const offset = -r.width / 2 + 9 + i * ((r.width - 18) / 5);
+    const quad = [
+      [r.x + offset - 3.4, r.z - r.length / 2 + 16],
+      [r.x + offset + 3.4, r.z - r.length / 2 + 16],
+      [r.x + offset + 3.4, r.z - r.length / 2 + 104],
+      [r.x + offset - 3.4, r.z - r.length / 2 + 104],
+    ].map(([x, z]) => camera.project(x, 27, z));
+    if (quad.some((c) => !c)) continue;
+    ctx.beginPath();
+    ctx.moveTo(quad[0].x, quad[0].y);
+    for (let k = 1; k < 4; k++) ctx.lineTo(quad[k].x, quad[k].y);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Touchdown zone bars in pairs either side of the centreline.
+  for (const dz of [300, 440]) {
+    for (const side of [-1, 1]) {
+      const quad = [
+        [r.x + side * 16, r.z - r.length / 2 + dz],
+        [r.x + side * 30, r.z - r.length / 2 + dz],
+        [r.x + side * 30, r.z - r.length / 2 + dz + 72],
+        [r.x + side * 16, r.z - r.length / 2 + dz + 72],
+      ].map(([x, z]) => camera.project(x, 27, z));
+      if (quad.some((c) => !c)) continue;
+      ctx.beginPath();
+      ctx.moveTo(quad[0].x, quad[0].y);
+      for (let k = 1; k < 4; k++) ctx.lineTo(quad[k].x, quad[k].y);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  // Centreline dashes running away to the far threshold.
   ctx.strokeStyle = mixColor("#f4e9d4", "#d8c9a8", dusk);
   for (let i = 0; i < 9; i++) {
-    const z = r.z - r.length / 2 + 70 + i * 125;
+    const z = r.z - r.length / 2 + 140 + i * 118;
     const a = camera.project(r.x, 27, z);
     const b = camera.project(r.x, 27, z + 58);
     if (!a || !b) continue;
-    ctx.lineWidth = Math.max(2, a.scale * 4.2);
+    ctx.lineWidth = Math.max(2, a.scale * 4.6);
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
     ctx.stroke();
   }
+}
+
+// Runway lights drawn after the pine forest, so the edge light rows, the
+// threshold bars and the PAPI units stay readable on final even where a
+// far stand of pines lines up behind them.
+export function drawRunwayLights(ctx, camera, layout, dusk, lampsOn) {
+  const r = layout.runway;
   // Edge lights, the way home at dusk.
   const lightAlpha = lampsOn ? 1 : 0.25 + dusk * 0.75;
-  for (let i = 0; i <= 10; i++) {
-    const z = r.z - r.length / 2 + (r.length / 10) * i;
+  for (let i = 0; i <= 12; i++) {
+    const z = r.z - r.length / 2 + (r.length / 12) * i;
     for (const side of [-1, 1]) {
-      const point = camera.project(r.x + side * (r.width / 2 + 8), 30, z);
+      const point = camera.project(r.x + side * (r.width / 2 + 9), 30, z);
       if (!point || point.fwd > 2800) continue;
-      const radius = clamp(point.scale * 5.6, 2.6, 11);
+      const radius = clamp(point.scale * 6.4, 2.8, 13);
       ctx.fillStyle = `rgba(255,196,86,${lightAlpha})`;
       ctx.beginPath();
       ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
@@ -343,38 +577,48 @@ export function drawHomeRunway(ctx, camera, layout, dusk, lampsOn) {
       ctx.fill();
     }
   }
-  // Threshold bar across the near end.
-  const thA = camera.project(r.x - r.width / 2, 28, r.z - r.length / 2 + 24);
-  const thB = camera.project(r.x + r.width / 2, 28, r.z - r.length / 2 + 24);
+  // Threshold bar across the near end, green, and a red bar closing the
+  // far end of the strip.
+  const thA = camera.project(r.x - r.width / 2, 28, r.z - r.length / 2 + 10);
+  const thB = camera.project(r.x + r.width / 2, 28, r.z - r.length / 2 + 10);
   if (thA && thB) {
     ctx.strokeStyle = `rgba(120,255,170,${lightAlpha})`;
-    ctx.lineWidth = Math.max(2, thA.scale * 4);
+    ctx.lineWidth = Math.max(2.4, thA.scale * 5);
     ctx.beginPath(); ctx.moveTo(thA.x, thA.y); ctx.lineTo(thB.x, thB.y); ctx.stroke();
+  }
+  const endA = camera.project(r.x - r.width / 2, 28, r.z + r.length / 2 - 10);
+  const endB = camera.project(r.x + r.width / 2, 28, r.z + r.length / 2 - 10);
+  if (endA && endB) {
+    ctx.strokeStyle = `rgba(255,80,56,${lightAlpha})`;
+    ctx.lineWidth = Math.max(2, endA.scale * 5);
+    ctx.beginPath(); ctx.moveTo(endA.x, endA.y); ctx.lineTo(endB.x, endB.y); ctx.stroke();
   }
   // Approach light row running out from the threshold toward the pilot.
   for (let i = 1; i <= 5; i++) {
     const point = camera.project(r.x, 30, r.z - r.length / 2 - i * 95);
     if (!point || point.fwd > 2800) continue;
-    const radius = clamp(point.scale * 4, 2, 8);
+    const radius = clamp(point.scale * 4.6, 2.2, 9.5);
     ctx.fillStyle = `rgba(255,240,205,${lightAlpha * 0.35})`;
     ctx.beginPath(); ctx.arc(point.x, point.y, radius * 2.8, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = `rgba(255,244,214,${lightAlpha})`;
     ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, Math.PI * 2); ctx.fill();
   }
-  // PAPI: four units beside the touchdown zone, two white and two red on
-  // the glidepath, each in its own dark box with a lit lens.
+  // PAPI: four units in a row left of the touchdown zone, each in its
+  // own dark box with a lit lens. On the glidepath the pilot reads two
+  // white units on the left of the row and two red on the right, next
+  // to the strip.
   for (let i = 0; i < 4; i++) {
-    const point = camera.project(r.x - r.width / 2 - 44 - i * 46, 34,
+    const point = camera.project(r.x - r.width / 2 - 95 - i * 42, 34,
       r.z - r.length / 2 + 370);
     if (!point || point.fwd > 2800) continue;
-    const box = clamp(point.scale * 34, 11, 44);
+    const box = clamp(point.scale * 32, 12, 40);
     ctx.fillStyle = "rgba(18,22,24,0.92)";
     ctx.fillRect(point.x - box / 2, point.y - box * 0.72, box, box * 0.72);
-    const lens = i < 2 ? "255,244,214" : "255,64,44";
-    ctx.fillStyle = `rgba(${lens},${lightAlpha * 0.35})`;
-    ctx.beginPath(); ctx.arc(point.x, point.y - box * 0.36, box * 0.62, 0, Math.PI * 2); ctx.fill();
+    const lens = i < 2 ? "255,64,44" : "255,244,214";
+    ctx.fillStyle = `rgba(${lens},${lightAlpha * 0.28})`;
+    ctx.beginPath(); ctx.arc(point.x, point.y - box * 0.36, box * 0.52, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = `rgba(${lens},${Math.max(lightAlpha, 0.55)})`;
-    ctx.beginPath(); ctx.arc(point.x, point.y - box * 0.36, box * 0.36, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(point.x, point.y - box * 0.36, box * 0.31, 0, Math.PI * 2); ctx.fill();
   }
 }
 
@@ -408,12 +652,12 @@ export function drawTargetRing(ctx, camera, center, radius, color, label, time, 
   ctx.globalAlpha = 1;
   if (label) {
     const top = points.reduce((best, p) => (p.y < best.y ? p : best), points[0]);
-    ctx.font = "700 17px Georgia, serif";
+    ctx.font = "700 19px Georgia, serif";
     ctx.textAlign = "center";
-    const textWidth = ctx.measureText(label).width + 18;
+    const textWidth = ctx.measureText(label).width + 22;
     ctx.fillStyle = "rgba(22,33,27,0.88)";
-    ctx.fillRect(top.x - textWidth / 2, top.y - 34, textWidth, 24);
+    ctx.fillRect(top.x - textWidth / 2, top.y - 38, textWidth, 27);
     ctx.fillStyle = "#f4e9d4";
-    ctx.fillText(label, top.x, top.y - 17);
+    ctx.fillText(label, top.x, top.y - 19);
   }
 }

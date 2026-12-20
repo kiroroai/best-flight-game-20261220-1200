@@ -1,6 +1,7 @@
 // Emberline screenshot poses. A pose freezes one real game state at a fixed
 // time with a fixed seed, so the four screenshots are honest renders of the
-// game itself: cover drop run, lake scoop, hangar season board, dusk return.
+// game itself: cover drop run, lake scoop, hangar season board, and the
+// straight dusk final approach to the home runway.
 
 export const SHOT_POSES = {
   cover: {
@@ -29,9 +30,9 @@ export const SHOT_POSES = {
       plane.x = layout.lake.x - 30;
       plane.z = layout.lake.z - 250;
       plane.alt = 84;
-      plane.heading = 0.02;
+      plane.heading = 0.01;
       plane.pitch = 0.02;
-      plane.roll = 0.12;
+      plane.roll = 0.04;
       plane.speed = 104;
       plane.throttle = 0.86;
       plane.tank = 0.27;
@@ -51,16 +52,20 @@ export const SHOT_POSES = {
     mode: "flying",
     time: 21.75,
     place(layout, plane) {
-      plane.x = layout.runway.x - 950;
-      plane.z = layout.runway.z - 1150;
-      plane.alt = 382;
-      plane.heading = 0.48;
-      plane.pitch = -0.05;
-      plane.roll = 0.24;
-      plane.speed = 112;
-      plane.throttle = 0.62;
-      plane.tank = 0.24;
-      plane.fuel = 0.31;
+      // On the extended centreline, south of the threshold and heading
+      // straight north down the strip, low on the glidepath. The runway
+      // fills the middle of the frame as a trapezoid narrowing to the
+      // horizon, with the bomber small and centred below it.
+      plane.x = layout.runway.x;
+      plane.z = layout.runway.z - layout.runway.length / 2 - 310;
+      plane.alt = 88;
+      plane.heading = 0;
+      plane.pitch = -0.035;
+      plane.roll = 0.03;
+      plane.speed = 104;
+      plane.throttle = 0.48;
+      plane.tank = 0.18;
+      plane.fuel = 0.28;
       plane.hull = 0.81;
     },
   },

@@ -344,10 +344,10 @@ function drawMiniMap(ctx, width, height, state) {
 // Lit cockpit strip for dusk sorties: three round amber gauges (attitude,
 // vertical speed, tank) on a dark glareshield panel under the windscreen.
 function drawCockpitStrip(ctx, width, height, state) {
-  const w = Math.min(600, width * 0.48);
+  const w = Math.min(680, width * 0.53);
   const x = width / 2 - w / 2;
-  const y = height - 122;
-  const h = 86;
+  const y = height - 134;
+  const h = 98;
   ctx.fillStyle = "rgba(14,18,20,0.94)";
   ctx.beginPath();
   ctx.moveTo(x, y + h);
@@ -364,8 +364,8 @@ function drawCockpitStrip(ctx, width, height, state) {
     { title: "VERT SPEED", cx: x + w * 0.5 },
     { title: "TANK", cx: x + w * 0.8 },
   ];
-  const cy = y + 35;
-  const radius = 27;
+  const cy = y + 40;
+  const radius = 32;
   for (const gauge of gauges) {
     ctx.save();
     ctx.shadowColor = "rgba(246,183,60,0.75)";
@@ -376,7 +376,7 @@ function drawCockpitStrip(ctx, width, height, state) {
     ctx.strokeStyle = AMBER;
     ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.arc(gauge.cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
-    label(ctx, gauge.title, gauge.cx, y + h - 13, 11, AMBER, "center");
+    label(ctx, gauge.title, gauge.cx, y + h - 14, 12, AMBER, "center");
   }
   // Attitude ball inside the first gauge.
   const plane = state.plane;

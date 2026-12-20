@@ -51,7 +51,10 @@ Then open http://localhost:8080 in a desktop browser. The game is plain
 static files under `game/` with no build step and no network requests.
 
 Screenshot poses are built in: `?shot=cover`, `?shot=scoop`,
-`?shot=hangar` and `?shot=night` freeze one real game state each.
+`?shot=hangar` and `?shot=night` freeze one real game state each. The
+night pose sits on a straight final approach: the bomber centred low
+in the frame, the lit runway narrowing ahead, threshold stripes, edge
+lights and the four PAPI units beside the touchdown zone.
 
 ## Layout
 
