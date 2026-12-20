@@ -143,18 +143,43 @@ export function drawFireLine(ctx, camera, layout, fireLine, front, dusk, time) {
     drawSmokeColumn(ctx, camera, cell, groundY, front, dusk, time);
     drawFlameCell(ctx, base, cell, time);
   }
+  drawEmberDrift(ctx, camera, layout, fireLine, front, time);
+}
+
+// Embers lifting off the burning cells and drifting downwind, bright
+// orange points with a soft halo. They are the spot-fire threat made
+// visible: where they land is where the next cell catches.
+export function drawEmberDrift(ctx, camera, layout, fireLine, front, time) {
+  const rng = seededRandom(7331);
+  for (const cell of burningCells(fireLine)) {
+    const groundY = terrainHeight(layout, cell.x, cell.z);
+    for (let i = 0; i < 9; i++) {
+      const phase = (time * (0.14 + rng() * 0.1) + rng()) % 1;
+      const rise = phase * 340;
+      const drift = front.wind * phase * 9 + Math.sin(time * 2.2 + i * 1.9 + cell.index) * 16;
+      const point = camera.project(
+        cell.x + (rng() - 0.5) * 70 + drift, groundY + 40 + rise, cell.z + (rng() - 0.5) * 50);
+      if (!point || point.fwd > 3600) continue;
+      const radius = clamp((3.4 - phase * 1.6) * point.scale * 2.2, 1.1, 5);
+      const alpha = (1 - phase) * 0.95;
+      ctx.fillStyle = `rgba(255,140,50,${alpha * 0.3})`;
+      ctx.beginPath(); ctx.arc(point.x, point.y, radius * 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = `rgba(255,196,92,${alpha})`;
+      ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, Math.PI * 2); ctx.fill();
+    }
+  }
 }
 
 function drawFlameCell(ctx, base, cell, time) {
   const rng = seededRandom(cell.index * 131 + 17);
-  const height = (46 + cell.intensity * 74) * base.scale;
-  const width = 62 * base.scale;
+  const height = Math.max(30, (72 + cell.intensity * 118) * base.scale);
+  const width = Math.max(26, 88 * base.scale);
   // Scorched ground under the flames.
   ctx.fillStyle = "rgba(38,28,22,0.8)";
   ctx.beginPath();
   ctx.ellipse(base.x, base.y, width * 0.95, width * 0.3, 0, 0, Math.PI * 2);
   ctx.fill();
-  for (let tongue = 0; tongue < 7; tongue++) {
+  for (let tongue = 0; tongue < 10; tongue++) {
     const offset = (rng() - 0.5) * width * 1.5;
     const flicker = 0.78 + Math.sin(time * 9 + tongue * 2.1 + cell.index) * 0.22;
     const tongueHeight = height * (0.55 + rng() * 0.6) * flicker;
@@ -183,40 +208,126 @@ function drawFlameCell(ctx, base, cell, time) {
 function drawSmokeColumn(ctx, camera, cell, groundY, front, dusk, time) {
   // Tall columns that clear the ridge and stand against the sky, widening
   // and thinning as they rise and drift with the front wind.
-  const puffs = 5;
+  const puffs = 6;
   for (let i = 0; i < puffs; i++) {
-    const rise = ((time * 34 + i * 128 + cell.index * 41) % 620);
-    const drift = front.wind * rise * 0.07;
-    const point = camera.project(cell.x + drift, groundY + 80 + rise, cell.z);
+    const rise = ((time * 40 + i * 130 + cell.index * 41) % 780);
+    const drift = front.wind * rise * 0.09 + Math.sin(time * 0.7 + i * 1.4 + cell.index) * 14;
+    const point = camera.project(cell.x + drift, groundY + 90 + rise, cell.z);
     if (!point) continue;
-    const radius = (24 + rise * 0.115) * point.scale;
-    const alpha = (0.3 * (1 - rise / 700) + 0.05) * cell.intensity;
+    const radius = Math.max(6, (30 + rise * 0.115) * point.scale);
+    const alpha = (0.22 * (1 - rise / 860) + 0.04) * cell.intensity;
+    // Warm dark body with a lighter lit top edge, squashed wide, so the
+    // column reads as smoke against sky and ridge alike.
     ctx.fillStyle = dusk > 0.6
-      ? `rgba(58,48,60,${alpha + 0.12})`
-      : `rgba(92,86,80,${alpha})`;
+      ? `rgba(52,42,56,${alpha + 0.14})`
+      : `rgba(78,72,66,${alpha})`;
     ctx.beginPath();
-    ctx.arc(point.x, point.y, Math.max(3, radius), 0, Math.PI * 2);
+    ctx.ellipse(point.x, point.y, radius * 1.25, radius * 0.78, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = dusk > 0.6
+      ? `rgba(255,170,110,${alpha * 0.32})`
+      : `rgba(240,230,205,${alpha * 0.4})`;
+    ctx.beginPath();
+    ctx.ellipse(point.x - radius * 0.25, point.y - radius * 0.42,
+      radius * 0.85, radius * 0.34, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 }
 
-export function drawWaterCurtain(ctx, camera, drop, time) {
+// The drop itself: a falling curtain from the bomber belly to the fire
+// ring. The stream leaves the aircraft, arcs forward with the speed it
+// was released at, breaks into streaks and droplets, and lands as a
+// splash ring with steam where it hits the flames.
+export function drawWaterCurtain(ctx, camera, drop, time, layout, plane, width, height, dusk) {
   if (!drop) return;
   const age = time - drop.at;
-  if (age < 0 || age > 1.6) return;
+  if (age < 0 || age > 2.2) return;
+  const fade = clamp(1 - Math.max(0, age - 1.2) / 1, 0, 1);
+  const groundY = layout ? terrainHeight(layout, drop.x, drop.z) : 140;
+  const impact = camera.project(drop.x, groundY + 10, drop.z);
+  if (!impact) return;
   const rng = seededRandom(991);
-  ctx.strokeStyle = "rgba(190,232,226,0.85)";
-  ctx.lineWidth = 3;
-  for (let i = 0; i < 42; i++) {
-    const spreadX = (rng() - 0.5) * 260;
-    const spreadZ = (rng() - 0.5) * 150;
-    const top = camera.project(drop.x + spreadX, 320 - age * 190 + rng() * 60, drop.z + spreadZ);
-    const bottom = camera.project(drop.x + spreadX, 150 - age * 90, drop.z + spreadZ);
+
+  // Streaks along the falling arc, from release point to impact.
+  // Release point at the bomber belly on screen. Projecting the world
+  // release point puts it below the frame, because the chase camera
+  // sits just behind the aircraft; the belly anchor is where the
+  // water visibly leaves the hull.
+  let release = null;
+  if (plane && width) {
+    const anchor = planeScreenAnchor(width, height, plane, dusk || 0);
+    release = { x: anchor.cx + 26 * anchor.scale, y: anchor.cy + 58 * anchor.scale };
+  } else if (drop.fromX !== undefined) {
+    release = camera.project(drop.fromX, drop.fromAlt - 12, drop.fromZ);
+  }
+  if (release) {
+    const controlX = release.x + (impact.x - release.x) * 0.55;
+    const controlY = Math.min(release.y, impact.y) - 30;
+    for (let i = 0; i < 64; i++) {
+      const lane = (rng() - 0.5) * 2;
+      const t0 = rng() * 0.82;
+      const t1 = t0 + 0.1 + rng() * 0.12;
+      const pointAt = (t) => {
+        const spread = lane * (6 + t * 74);
+        return {
+          x: (1 - t) * (1 - t) * release.x + 2 * (1 - t) * t * controlX + t * t * impact.x + spread,
+          y: (1 - t) * (1 - t) * release.y + 2 * (1 - t) * t * controlY + t * t * impact.y
+            + Math.abs(lane) * t * 16,
+        };
+      };
+      const a = pointAt(t0);
+      const b = pointAt(t1);
+      ctx.strokeStyle = `rgba(205,240,234,${(0.4 + rng() * 0.55) * fade})`;
+      ctx.lineWidth = 2.2 + rng() * 4.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    // Droplets breaking off the edges of the curtain.
+    for (let i = 0; i < 70; i++) {
+      const t = rng();
+      const lane = (rng() - 0.5) * 2;
+      const x = (1 - t) * (1 - t) * release.x + 2 * (1 - t) * t * controlX
+        + t * t * impact.x + lane * (10 + t * 110);
+      const y = (1 - t) * (1 - t) * release.y + 2 * (1 - t) * t * controlY
+        + t * t * impact.y + (rng() - 0.5) * 22;
+      ctx.fillStyle = `rgba(230,248,244,${(0.85 - t * 0.35) * fade})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 1.4 + rng() * 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Falling sheet over the impact point and the splash where it lands.
+  for (let i = 0; i < 10; i++) {
+    const spreadX = (rng() - 0.5) * 240;
+    const spreadZ = (rng() - 0.5) * 140;
+    const top = camera.project(drop.x + spreadX, groundY + 185 - age * 70 + rng() * 50, drop.z + spreadZ);
+    const bottom = camera.project(drop.x + spreadX, groundY + 16, drop.z + spreadZ);
     if (!top || !bottom) continue;
+    ctx.strokeStyle = `rgba(190,232,226,${0.35 * fade})`;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(top.x, top.y);
     ctx.lineTo(bottom.x, bottom.y);
     ctx.stroke();
+  }
+  const splashR = clamp(120 * impact.scale, 22, 130) * (0.7 + Math.min(1, age) * 0.5);
+  ctx.strokeStyle = `rgba(230,248,244,${0.55 * fade})`;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.ellipse(impact.x, impact.y, splashR, splashR * 0.3, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  // Steam boiling up where water meets flame.
+  for (let i = 0; i < 9; i++) {
+    const sx = impact.x + (rng() - 0.5) * splashR * 1.5;
+    const sy = impact.y - 14 - rng() * 64 - age * 26;
+    ctx.fillStyle = `rgba(238,244,240,${0.3 * fade})`;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 22 + rng() * 34, 12 + rng() * 16, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 

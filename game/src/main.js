@@ -16,6 +16,10 @@ import { FlightControls } from "./input.js";
 import {
   FEATS, REFITS, SORTIES, applyRefits, frontForSortie, sortieByIndex, valleyForSortie,
 } from "./missions.js";
+import {
+  drawTowerCall, makeRadioTower, queueRadioCall, radioApproachCall,
+  radioDropResultCall, radioScoopGuidance, radioWindCall, updateRadioTower,
+} from "./radio.js";
 import { readShotPose } from "./shots.js";
 import {
   clamp, drawGroundTiles, drawHomeRunway, drawPineForest, drawRunwayLights,
@@ -41,7 +45,7 @@ const state = {
   pay: 260,
   score: 0,
   sortie: SORTIES[0],
-  front: frontForSortie(SORTIES[0]),
+  front: { ...frontForSortie(SORTIES[0]) },
   layout: null,
   plane: null,
   fireLine: null,
@@ -58,6 +62,7 @@ const state = {
   lastDropAt: -99,
   lastScoopFullAt: -99,
   waterCurtain: null,
+  radio: makeRadioTower(),
   result: null,
   resultText: "",
   toast: "",
@@ -83,7 +88,9 @@ function unlockFeat(featId) {
 function startSortie(sortieIndex) {
   state.selectedSortie = sortieIndex;
   state.sortie = sortieByIndex(sortieIndex);
-  state.front = frontForSortie(state.sortie);
+  // A copy per sortie: the tower radio shifts this wind as the sortie
+  // runs, and the shared front table must stay at its launch values.
+  state.front = { ...frontForSortie(state.sortie) };
   state.layout = makeValleyLayout(state.sortie, sortieIndex);
   state.plane = makeAircraft(state.layout);
   state.fireLine = makeFireLine(state.layout, state.sortie);
@@ -93,6 +100,9 @@ function startSortie(sortieIndex) {
   state.score = 0;
   state.dropsLanded = 0;
   state.waterCurtain = null;
+  state.radio = makeRadioTower();
+  queueRadioCall(state.radio,
+    `${state.sortie.name}. ${radioWindCall(state.front)}`, state.time, 2, 7);
   state.result = null;
   state.resultText = "";
   state.mode = "flying";
@@ -158,7 +168,7 @@ function currentTarget() {
     ringColor: "#ff7a3c",
     objective: "Drop on the fire line",
     sub: state.stats.ringLead > 0
-      ? `Tower: wind ${state.front.wind} from the west. Aim upwind, Space drops.`
+      ? `Wind ${Math.round(state.front.wind)} knots. Teal marker predicts the fall. Space drops.`
       : `${state.front.name}. Teal marker predicts the fall. Space drops.`,
   };
 }
@@ -182,7 +192,10 @@ function dropWater() {
   const litres = plane.tank * state.stats.tankLitres;
   const point = predictDropPoint(plane, state.front, state.stats);
   const outcome = applyWaterDrop(state.fireLine, point, litres, state.stats);
-  state.waterCurtain = { x: point.x, z: point.z, at: state.time };
+  state.waterCurtain = {
+    x: point.x, z: point.z, at: state.time,
+    fromX: plane.x, fromZ: plane.z, fromAlt: plane.alt,
+  };
   plane.tank = 0;
   state.lastDropAt = state.time;
   audio.playDropWhoosh();
@@ -205,6 +218,9 @@ function dropWater() {
     state.toastUntil = state.time + 3.5;
   }
   state.contained = containmentShare(state.fireLine, state.sortie);
+  queueRadioCall(state.radio,
+    radioDropResultCall(outcome.darkened, state.contained), state.time, 2, 6);
+  audio.playRadioClick();
   if (state.contained >= state.sortie.contain) {
     finishSortie(true, `The ${valleyForSortie(state.sortie).name} line is contained. The ridge can breathe again.`);
   }
@@ -258,6 +274,24 @@ function updateFlying(dt, controls) {
   }
   if (applyHeatDamage(state.plane, state.heat, state.stats, dt)) unlockFeat("heat-kiss");
   if (state.plane.alt < 120 && state.heat > 0.3) unlockFeat("low-pass");
+
+  // Tower radio: wind shifts move the real front, scoop guidance and
+  // approach calls read the aircraft state, spread warnings read the
+  // fire line. A fresh call clicks on the radio.
+  const radioCall = updateRadioTower(state.radio, {
+    plane: state.plane,
+    layout: state.layout,
+    front: state.front,
+    fireLine: state.fireLine,
+    sortie: state.sortie,
+    targetKind: state.targetKind,
+    lakeName: valleyForSortie(state.sortie).lake,
+    time: state.time,
+  }, dt, state.rng);
+  if (radioCall) {
+    audio.playRadioClick();
+    statusLine.textContent = `Tower: ${radioCall}`;
+  }
 
   state.clockLeft -= dt;
   state.contained = containmentShare(state.fireLine, state.sortie);
@@ -400,7 +434,8 @@ function renderFlying(width, height) {
   }
 
   drawScoopSpray(ctx, camera, plane, plane.scooping, state.time, width, height, dusk);
-  drawWaterCurtain(ctx, camera, state.waterCurtain, state.time);
+  drawWaterCurtain(ctx, camera, state.waterCurtain, state.time, state.layout,
+    plane, width, height, dusk);
   // On a straight final the camera sits square behind the bomber: lined
   // up on the runway centreline, heading north down the strip, wings
   // level. That state gets the rear approach view of the aircraft.
@@ -410,8 +445,10 @@ function renderFlying(width, height) {
     && headingOff < 0.22 && Math.abs(plane.roll) < 0.18;
   drawWaterBomber(ctx, width, height, plane, state.time, dusk, onFinal);
 
-  // Predicted fall marker, projected on the ground ahead.
-  if (plane.tank > 0.04) {
+  // Predicted fall marker, projected on the ground ahead. Hidden while
+  // a drop curtain is falling: the water itself shows where it lands.
+  const curtainFalling = state.waterCurtain && state.time - state.waterCurtain.at < 2.2;
+  if (plane.tank > 0.04 && !curtainFalling) {
     const predicted = predictDropPoint(plane, state.front, state.stats);
     const marker = camera.project(predicted.x,
       terrainHeight(state.layout, predicted.x, predicted.z) + 8, predicted.z);
@@ -433,6 +470,7 @@ function renderFlying(width, height) {
   }
 
   drawFlightHud(ctx, width, height, state);
+  drawTowerCall(ctx, width, state.radio, state.time);
   drawToast(width, height);
   if (state.mode === "paused") drawPauseOverlay(ctx, width, height, state);
   if (state.mode === "result") drawSortieResult(ctx, width, height, state);
@@ -478,6 +516,25 @@ function applyShotPose() {
   state.clockLeft = state.sortie.clock - 96;
   state.stats = applyRefits(state.fittedRefits);
   state.heat = heatAtAircraft(state.fireLine, state.plane);
+  // Each pose carries the tower call that moment of play would carry,
+  // and the cover pose freezes the drop curtain mid-fall to the ring.
+  state.radio = makeRadioTower();
+  if (shot.name === "cover") {
+    const center = fireCenter(state.fireLine);
+    state.waterCurtain = {
+      x: center.x - 90, z: center.z, at: state.time - 0.55,
+      fromX: state.plane.x, fromZ: state.plane.z, fromAlt: state.plane.alt,
+    };
+    queueRadioCall(state.radio,
+      `Wind shift. ${radioWindCall(state.front)}`, state.time, 3, 30);
+  } else if (shot.name === "scoop") {
+    queueRadioCall(state.radio,
+      radioScoopGuidance(state.plane, state.layout, valleyForSortie(state.sortie).lake),
+      state.time, 2, 30);
+  } else if (shot.name === "night") {
+    queueRadioCall(state.radio,
+      radioApproachCall(state.plane, state.layout), state.time, 2, 30);
+  }
   if (pose.mode === "hangar") state.mode = "hangar";
   state.toast = "";
   state.toastUntil = 0;

@@ -9,15 +9,19 @@ export const SHOT_POSES = {
     mode: "flying",
     time: 14.25,
     place(layout, plane) {
-      plane.x = layout.fire.x - 500;
-      plane.z = layout.fire.z - 1470;
-      plane.alt = 302;
-      plane.heading = 0.33;
-      plane.pitch = 0.07;
-      plane.roll = -0.38;
+      // Mid-drop, banked hard toward the ring: the water curtain is
+      // already falling from the belly to the flames, the tarn and its
+      // creek sit right of the fire line, smoke and embers rise off
+      // the ridge ahead.
+      plane.x = layout.fire.x - 540;
+      plane.z = layout.fire.z - 1280;
+      plane.alt = 306;
+      plane.heading = 0.36;
+      plane.pitch = 0.05;
+      plane.roll = -0.54;
       plane.speed = 132;
       plane.throttle = 0.78;
-      plane.tank = 0.92;
+      plane.tank = 0.46;
       plane.fuel = 0.74;
       plane.hull = 0.93;
     },
