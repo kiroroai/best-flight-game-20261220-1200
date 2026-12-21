@@ -1,7 +1,7 @@
 // Emberline screenshot poses. A pose freezes one real game state at a fixed
 // time with a fixed seed, so the four screenshots are honest renders of the
 // game itself: cover drop run, lake scoop, hangar season board, and the
-// straight dusk final approach to the home runway.
+// banked turn onto final approach to the home runway at dusk.
 
 export const SHOT_POSES = {
   cover: {
@@ -9,15 +9,12 @@ export const SHOT_POSES = {
     mode: "flying",
     time: 14.25,
     place(layout, plane) {
-      // Banked toward the ring on the drop run, tank full, water not
-      // yet away: the bomber and the fire ring are the two subjects,
-      // with clear air between them so both read at thumbnail size.
-      plane.x = layout.fire.x - 520;
-      plane.z = layout.fire.z - 1380;
-      plane.alt = 304;
-      plane.heading = 0.34;
-      plane.pitch = 0.06;
-      plane.roll = -0.44;
+      plane.x = layout.fire.x - 500;
+      plane.z = layout.fire.z - 1470;
+      plane.alt = 302;
+      plane.heading = 0.33;
+      plane.pitch = 0.07;
+      plane.roll = -0.38;
       plane.speed = 132;
       plane.throttle = 0.78;
       plane.tank = 0.92;
@@ -55,19 +52,21 @@ export const SHOT_POSES = {
     mode: "flying",
     time: 21.75,
     place(layout, plane) {
-      // On the extended centreline, south of the threshold and heading
-      // straight north down the strip, low on the glidepath and close
-      // enough that the lit runway fills the middle of the frame with
-      // the bomber large in the foreground below it.
-      plane.x = layout.runway.x;
-      plane.z = layout.runway.z - layout.runway.length / 2 - 310;
-      plane.alt = 88;
-      plane.heading = 0;
-      plane.pitch = -0.035;
-      plane.roll = 0.03;
-      plane.speed = 104;
-      plane.throttle = 0.48;
-      plane.tank = 0.18;
+      // Base leg at last light: south-west of the threshold, banked left
+      // in the turn onto final, heading north-east so the lit strip lies
+      // diagonal ahead to the right: threshold bar, edge lights, PAPI
+      // units beside the touchdown zone, the lake and the fire ridge
+      // beyond. The banked bomber is the subject; the runway is where
+      // the turn is taking it.
+      plane.x = layout.runway.x - 260;
+      plane.z = layout.runway.z - layout.runway.length / 2 - 620;
+      plane.alt = 170;
+      plane.heading = 0.38;
+      plane.pitch = -0.02;
+      plane.roll = -0.4;
+      plane.speed = 108;
+      plane.throttle = 0.52;
+      plane.tank = 0.03;
       plane.fuel = 0.28;
       plane.hull = 0.81;
     },

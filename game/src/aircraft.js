@@ -120,8 +120,8 @@ export function planeScreenAnchor(width, height, plane, dusk) {
   const night = dusk >= 0.65;
   return {
     cx: width * (night ? 0.365 : 0.465) + plane.roll * -22,
-    cy: height * (night ? 0.762 : 0.768) + plane.pitch * 34,
-    scale: (Math.min(width, height) / 1060) * (night ? 0.87 : 1),
+    cy: height * (night ? 0.762 : 0.772) + plane.pitch * 34,
+    scale: (Math.min(width, height) / 1140) * (night ? 0.87 : 1),
   };
 }
 

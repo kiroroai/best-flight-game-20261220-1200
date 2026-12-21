@@ -37,10 +37,6 @@ export function makeValleyLayout(sortie, sortieIndex) {
   const lake = { x: 0, z: -sortie.lakeGap * 0.42, rx: 760, rz: 430 };
   const fire = { x: 120, z: sortie.lakeGap * 0.62, angle: -0.16, length: 1500 };
   const runway = { x: -1650, z: -sortie.lakeGap * 0.42, length: 1150, width: 90, heading: 0 };
-  // A small mountain tarn east of the fire ridge, fed by the creek that
-  // runs south to the scoop lake. It is scenery and a landmark, not a
-  // scoop site: too small and too high to fill from.
-  const tarn = { x: 590 + rng() * 130, z: fire.z - 300 - rng() * 110, rx: 265, rz: 150 };
   // Pines grow in stands, not on a scatter grid: most trees cluster
   // around seeded grove centres with clearings between them, the rest
   // fill in singly. Near stands read dense and tall in the foreground.
@@ -68,7 +64,7 @@ export function makeValleyLayout(sortie, sortieIndex) {
   for (let i = 0; i < 240; i++) {
     rocks.push({ x: (rng() - 0.5) * 6000, z: (rng() - 0.5) * 6000, size: 9 + rng() * 34, shade: rng() });
   }
-  return { lake, fire, runway, tarn, trees, rocks, seed: 7300 + sortieIndex * 977 };
+  return { lake, fire, runway, trees, rocks, seed: 7300 + sortieIndex * 977 };
 }
 
 export function terrainHeight(layout, x, z) {
@@ -125,74 +121,48 @@ export function makeChaseCamera(plane, width, height) {
 export function drawSkyAndRidges(ctx, width, height, plane, dusk, time) {
   const horizon = height * (0.44 + plane.pitch * 0.22);
   const sky = ctx.createLinearGradient(0, 0, 0, horizon + 60);
-  sky.addColorStop(0, mixColor("#7fb3ac", "#232742", dusk));
-  sky.addColorStop(0.38, mixColor("#b9cfa8", "#57405c", dusk));
-  sky.addColorStop(0.72, mixColor("#ecd9a2", "#a85a44", dusk));
-  sky.addColorStop(1, mixColor("#f7c873", "#e07a2e", dusk));
+  sky.addColorStop(0, mixColor("#9fc4bd", "#2c3049", dusk));
+  sky.addColorStop(0.55, mixColor("#d9dcb4", "#6e4453", dusk));
+  sky.addColorStop(1, mixColor("#f0d9a0", "#c96a35", dusk));
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, horizon + 80);
 
-  // Low sun, west of the ridge, sinking as dusk deepens. A wide warm
-  // halo and a bright core, so the light source reads at a glance and
-  // the lit sides of the pines and the bomber agree with it.
+  // Low sun, west of the ridge, sinking as dusk deepens.
   const sunX = width * 0.78 - Math.sin(plane.heading) * width * 0.35;
-  const sunY = horizon - height * (0.32 - dusk * 0.24);
-  const halo = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 190 - dusk * 40);
-  halo.addColorStop(0, dusk > 0.6 ? "rgba(255,150,80,0.5)" : "rgba(255,238,190,0.55)");
-  halo.addColorStop(0.35, dusk > 0.6 ? "rgba(255,130,70,0.18)" : "rgba(255,230,170,0.2)");
-  halo.addColorStop(1, "rgba(255,180,90,0)");
-  ctx.fillStyle = halo;
+  const sunY = horizon - height * (0.34 - dusk * 0.26);
+  ctx.fillStyle = dusk > 0.6 ? "rgba(255,150,80,0.16)" : "rgba(255,240,200,0.12)";
   ctx.beginPath();
-  ctx.arc(sunX, sunY, 190 - dusk * 40, 0, Math.PI * 2);
+  ctx.arc(sunX, sunY, 46 - dusk * 8, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = mixColor("#fff6d8", "#ffb066", dusk);
+  ctx.fillStyle = mixColor("#fff3cf", "#ffb066", dusk);
   ctx.beginPath();
-  ctx.arc(sunX, sunY, 34 - dusk * 7, 0, Math.PI * 2);
+  ctx.arc(sunX, sunY, 27 - dusk * 6, 0, Math.PI * 2);
   ctx.fill();
-
-  // Long dusk cloud bands, lit underneath, drifting slowly. Each band
-  // is a dark body with a warm lit rim on its lower edge.
-  for (let band = 0; band < 4; band++) {
-    const y = horizon - 196 + band * 46;
-    const cx = width * (0.24 + band * 0.19) + Math.sin(time * 0.04 + band * 1.7) * 22;
-    const w = width * (0.3 - band * 0.03);
-    ctx.fillStyle = dusk > 0.6 ? "rgba(64,48,66,0.5)" : "rgba(238,232,208,0.42)";
-    ctx.beginPath();
-    ctx.ellipse(cx, y, w, 12 + band * 3.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = dusk > 0.6 ? "rgba(255,150,90,0.34)" : "rgba(255,240,200,0.4)";
-    ctx.beginPath();
-    ctx.ellipse(cx, y + 8 + band * 2, w * 0.82, 5.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
 
   // Smoke haze bands drifting over the far ridges.
-  ctx.fillStyle = dusk > 0.6 ? "rgba(90,70,80,0.3)" : "rgba(240,230,205,0.3)";
+  ctx.fillStyle = dusk > 0.6 ? "rgba(90,70,80,0.32)" : "rgba(240,230,205,0.34)";
   for (let band = 0; band < 3; band++) {
-    const y = horizon - 108 + band * 38;
+    const y = horizon - 120 + band * 42;
     ctx.beginPath();
-    ctx.ellipse(width * (0.3 + band * 0.22) + Math.sin(time * 0.05 + band) * 18, y, width * 0.34, 11 + band * 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(width * (0.3 + band * 0.22) + Math.sin(time * 0.05 + band) * 18, y, width * 0.34, 13 + band * 5, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
   // Three pine ridge silhouettes, nearer ones darker and lower.
   const layers = [
-    { base: horizon - 138, amp: 64, color: mixColor("#93ad96", "#55506e", dusk), par: 0.1, seed: 0.6 },
-    { base: horizon - 96, amp: 56, color: mixColor("#72936f", "#454a66", dusk), par: 0.24, seed: 1.3 },
-    { base: horizon - 52, amp: 50, color: mixColor("#4c7a52", "#2f3c54", dusk), par: 0.52, seed: 4.1 },
-    { base: horizon - 10, amp: 42, color: mixColor("#2e5a3c", "#1d2b33", dusk), par: 1, seed: 7.7 },
+    { base: horizon - 104, amp: 52, color: mixColor("#7fa184", "#4a4660", dusk), par: 0.18, seed: 1.3 },
+    { base: horizon - 58, amp: 50, color: mixColor("#5f8563", "#333d57", dusk), par: 0.5, seed: 4.1 },
+    { base: horizon - 12, amp: 42, color: mixColor("#2e5a3c", "#1d2b33", dusk), par: 1, seed: 7.7 },
   ];
   for (const layer of layers) {
     ctx.fillStyle = layer.color;
     ctx.beginPath();
     ctx.moveTo(0, horizon + 90);
-    const crest = [];
     for (let sx = 0; sx <= width; sx += 16) {
       const world = sx / width * 6 + plane.heading * layer.par * 3 + layer.seed;
       const y = layer.base
         - Math.abs(Math.sin(world * 1.7)) * layer.amp
         - Math.sin(world * 4.3) * layer.amp * 0.28;
-      crest.push([sx, y]);
       ctx.lineTo(sx, y);
       // Pine teeth along the nearest ridge crest.
       if (layer.par === 1 && sx % 32 === 0) {
@@ -204,15 +174,6 @@ export function drawSkyAndRidges(ctx, width, height, plane, dusk, time) {
     ctx.lineTo(width, horizon + 90);
     ctx.closePath();
     ctx.fill();
-    // Sunlit crest line along each ridge, warm at dusk, so the four
-    // layers separate instead of stacking as flat silhouettes.
-    ctx.strokeStyle = dusk > 0.6 ? "rgba(255,170,105,0.4)" : "rgba(255,244,205,0.45)";
-    ctx.lineWidth = layer.par === 1 ? 2.4 : 1.6;
-    ctx.beginPath();
-    crest.forEach(([sx, y], i) => {
-      if (i === 0) ctx.moveTo(sx, y); else ctx.lineTo(sx, y);
-    });
-    ctx.stroke();
     // Fog band over the far ridge so the layers separate in depth.
     if (layer.par < 0.3) {
       const fog = ctx.createLinearGradient(0, horizon - 150, 0, horizon - 20);
@@ -284,7 +245,6 @@ export function drawGroundTiles(ctx, camera, layout, sortie, plane, dusk, time) 
     }
   }
   drawOrganicPatches(ctx, camera, layout, dusk);
-  drawCreekAndTarn(ctx, camera, layout, dusk, time);
   drawLakeShore(ctx, camera, layout, dusk);
   drawRocks(ctx, camera, layout, dusk);
   drawLakeGlints(ctx, camera, layout, dusk, time);
@@ -338,90 +298,6 @@ function drawOrganicPatches(ctx, camera, layout, dusk) {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
-}
-
-// The creek that drains the mountain tarn south into the scoop lake,
-// and the tarn itself. A pale bank line under a teal water line, both
-// projected point by point so the creek bends with the terrain and
-// gives the ground a route the eye can follow from fire ridge to lake.
-export function drawCreekAndTarn(ctx, camera, layout, dusk, time) {
-  const tarn = layout.tarn;
-  const creek = [];
-  const steps = 26;
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const z = lerp(tarn.z - tarn.rz * 0.7, layout.lake.z + layout.lake.rz * 0.55, t);
-    const x = lerp(tarn.x - 60, layout.lake.x + layout.lake.rx * 0.62, t)
-      + Math.sin(t * 9.2 + layout.seed * 0.01) * 190 * Math.sin(t * Math.PI);
-    creek.push([x, z]);
-  }
-  const projected = creek.map(([x, z]) => camera.project(x, terrainHeight(layout, x, z) + 4, z));
-  for (const [widthScale, style] of [
-    [26, mixColor("rgba(150,146,104,0.75)", "rgba(84,76,72,0.75)", dusk)],
-    [15, mixColor("#2f8f88", "#1c4d5e", dusk)],
-    [6, mixColor("rgba(190,232,220,0.8)", "rgba(255,196,140,0.55)", dusk)],
-  ]) {
-    ctx.strokeStyle = style;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    for (let i = 1; i < projected.length; i++) {
-      const a = projected[i - 1];
-      const b = projected[i];
-      if (!a || !b || a.fwd > 3200) continue;
-      ctx.lineWidth = clamp(widthScale * b.scale, 1.2, 30);
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
-    }
-  }
-  // The tarn: shore band, water body, bright heart, sun glints.
-  const center = camera.project(tarn.x, terrainHeight(layout, tarn.x, tarn.z) + 4, tarn.z);
-  if (!center || center.fwd > 3400 || center.x < -420 || center.x > 1700) return;
-  const ring = (scale) => {
-    const points = [];
-    for (let i = 0; i < 44; i++) {
-      const angle = (i / 44) * Math.PI * 2;
-      const x = tarn.x + Math.cos(angle) * tarn.rx * scale;
-      const z = tarn.z + Math.sin(angle) * tarn.rz * scale;
-      points.push(camera.project(x, terrainHeight(layout, x, z) + 4, z));
-    }
-    return points;
-  };
-  const fillRing = (points, fill, alpha) => {
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    let started = false;
-    for (const point of points) {
-      if (!point) continue;
-      if (!started) { ctx.moveTo(point.x, point.y); started = true; }
-      else ctx.lineTo(point.x, point.y);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  };
-  fillRing(ring(1.14), mixColor("#8a8a5c", "#4a463c", dusk), 0.9);
-  fillRing(ring(1), mixColor("#2a7f7a", "#173f4d", dusk), 1);
-  fillRing(ring(0.66), mixColor("#45a89e", "#24586e", dusk), 0.45);
-  const rng = seededRandom(layout.seed + 63);
-  ctx.strokeStyle = dusk > 0.6 ? "rgba(255,190,130,0.8)" : "rgba(255,246,210,0.75)";
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 18; i++) {
-    const angle = rng() * Math.PI * 2;
-    const radius = Math.sqrt(rng()) * 0.85;
-    const x = tarn.x + Math.cos(angle) * tarn.rx * radius;
-    const z = tarn.z + Math.sin(angle) * tarn.rz * radius;
-    const wobble = Math.sin(time * 1.8 + i * 2.3) * 10;
-    const a = camera.project(x - 22 + wobble, terrainHeight(layout, x, z) + 6, z);
-    const b = camera.project(x + 22 + wobble, terrainHeight(layout, x, z) + 6, z);
-    if (!a || !b) continue;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-  }
 }
 
 // The lake as one smooth shoreline: a pale shore band, then the water
@@ -524,9 +400,6 @@ export function drawPineForest(ctx, camera, layout, dusk) {
   const visible = [];
   for (const tree of layout.trees) {
     if (isOverLake(layout, tree.x, tree.z) || isOverRunway(layout, tree.x, tree.z)) continue;
-    const tarnDist = Math.hypot((tree.x - layout.tarn.x) / layout.tarn.rx,
-      (tree.z - layout.tarn.z) / layout.tarn.rz);
-    if (tarnDist < 1.12) continue;
     // Keep the approach corridor and the strip itself clear of pines, so
     // nothing stands in front of the runway on final. The clearing runs
     // wider on the left, where the PAPI row sits beside the touchdown
@@ -693,14 +566,14 @@ export function drawRunwayLights(ctx, camera, layout, dusk, lampsOn) {
     for (const side of [-1, 1]) {
       const point = camera.project(r.x + side * (r.width / 2 + 9), 30, z);
       if (!point || point.fwd > 2800) continue;
-      const radius = clamp(point.scale * 6.4, 2.8, 13);
+      const radius = clamp(point.scale * 4.6, 2.2, 8);
       ctx.fillStyle = `rgba(255,196,86,${lightAlpha})`;
       ctx.beginPath();
       ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = `rgba(255,170,60,${lightAlpha * 0.3})`;
+      ctx.fillStyle = `rgba(255,170,60,${lightAlpha * 0.22})`;
       ctx.beginPath();
-      ctx.arc(point.x, point.y, radius * 2.6, 0, Math.PI * 2);
+      ctx.arc(point.x, point.y, radius * 1.9, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -723,10 +596,10 @@ export function drawRunwayLights(ctx, camera, layout, dusk, lampsOn) {
   // Approach light row running out from the threshold toward the pilot.
   for (let i = 1; i <= 5; i++) {
     const point = camera.project(r.x, 30, r.z - r.length / 2 - i * 95);
-    if (!point || point.fwd > 2800) continue;
-    const radius = clamp(point.scale * 4.6, 2.2, 9.5);
-    ctx.fillStyle = `rgba(255,240,205,${lightAlpha * 0.35})`;
-    ctx.beginPath(); ctx.arc(point.x, point.y, radius * 2.8, 0, Math.PI * 2); ctx.fill();
+    if (!point || point.fwd > 2800 || point.fwd < 220) continue;
+    const radius = clamp(point.scale * 3.6, 1.8, 5);
+    ctx.fillStyle = `rgba(255,240,205,${lightAlpha * 0.25})`;
+    ctx.beginPath(); ctx.arc(point.x, point.y, radius * 2, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = `rgba(255,244,214,${lightAlpha})`;
     ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, Math.PI * 2); ctx.fill();
   }
@@ -743,34 +616,44 @@ export function drawRunwayLights(ctx, camera, layout, dusk, lampsOn) {
     ctx.fillRect(point.x - box / 2, point.y - box * 0.72, box, box * 0.72);
     const lens = i < 2 ? "255,64,44" : "255,244,214";
     ctx.fillStyle = `rgba(${lens},${lightAlpha * 0.28})`;
-    ctx.beginPath(); ctx.arc(point.x, point.y - box * 0.36, box * 0.44, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(point.x, point.y - box * 0.36, box * 0.52, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = `rgba(${lens},${Math.max(lightAlpha, 0.55)})`;
-    ctx.beginPath(); ctx.arc(point.x, point.y - box * 0.36, box * 0.26, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(point.x, point.y - box * 0.36, box * 0.31, 0, Math.PI * 2); ctx.fill();
   }
 }
 
-// Touchdown brackets: two amber corner marks either side of the
-// touchdown zone, flat on the strip where the PAPI units sit. They
-// replace a floating target ring on final, so the approach picture is
-// runway, edge lights and brackets, nothing hovering.
-export function drawTouchdownBrackets(ctx, camera, layout, time) {
+// The home marker when fuel or hull sends the pilot back: no floating
+// ring over the strip, because the strip itself is the target. Two amber
+// chevrons lie on the asphalt at the touchdown zone pointing the way the
+// landing runs, and the label plate hangs over that spot, next to the
+// PAPI units that judge the glidepath.
+export function drawRunwayHomeMarker(ctx, camera, layout, time) {
   const r = layout.runway;
   const touchdownZ = r.z - r.length / 2 + 370;
-  const pulse = 0.75 + Math.sin(time * 3.2) * 0.25;
-  ctx.strokeStyle = `rgba(246,183,60,${pulse})`;
-  ctx.lineCap = "round";
-  for (const side of [-1, 1]) {
-    const inner = camera.project(r.x + side * (r.width / 2 + 26), 28, touchdownZ - 120);
-    const corner = camera.project(r.x + side * (r.width / 2 + 26), 28, touchdownZ + 30);
-    const outer = camera.project(r.x + side * (r.width / 2 + 96), 28, touchdownZ + 30);
-    if (!inner || !corner || !outer) continue;
-    ctx.lineWidth = clamp(corner.scale * 7, 2.5, 7);
+  const pulse = 0.78 + Math.sin(time * 3.2) * 0.22;
+  ctx.fillStyle = `rgba(246,183,60,${pulse})`;
+  for (const dz of [-120, -30]) {
+    const chevron = [
+      [r.x - 34, touchdownZ + dz], [r.x, touchdownZ + dz + 52],
+      [r.x + 34, touchdownZ + dz], [r.x + 34, touchdownZ + dz + 26],
+      [r.x, touchdownZ + dz + 78], [r.x - 34, touchdownZ + dz + 26],
+    ].map(([x, z]) => camera.project(x, 28, z));
+    if (chevron.some((c) => !c)) continue;
     ctx.beginPath();
-    ctx.moveTo(inner.x, inner.y);
-    ctx.lineTo(corner.x, corner.y);
-    ctx.lineTo(outer.x, outer.y);
-    ctx.stroke();
+    ctx.moveTo(chevron[0].x, chevron[0].y);
+    for (let i = 1; i < chevron.length; i++) ctx.lineTo(chevron[i].x, chevron[i].y);
+    ctx.closePath();
+    ctx.fill();
   }
+  const anchor = camera.project(r.x, 120, touchdownZ);
+  if (!anchor) return;
+  ctx.font = "700 19px Georgia, serif";
+  ctx.textAlign = "center";
+  const textWidth = ctx.measureText("RUNWAY HOME").width + 22;
+  ctx.fillStyle = "rgba(22,33,27,0.88)";
+  ctx.fillRect(anchor.x - textWidth / 2, anchor.y - 38, textWidth, 27);
+  ctx.fillStyle = "#f4e9d4";
+  ctx.fillText("RUNWAY HOME", anchor.x, anchor.y - 19);
 }
 
 export function drawTargetRing(ctx, camera, center, radius, color, label, time, layout) {

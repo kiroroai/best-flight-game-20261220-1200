@@ -321,7 +321,7 @@ function drawMiniMap(ctx, width, height, state) {
       : state.targetKind === "runway" ? AMBER : EMBER;
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(mapX(state.targetPoint.x), mapY(state.targetPoint.z), 6.5, 0, Math.PI * 2);
+    ctx.arc(mapX(state.targetPoint.x), mapY(state.targetPoint.z), 9, 0, Math.PI * 2);
     ctx.stroke();
   }
   // The bomber, nose along its heading.
@@ -341,103 +341,6 @@ function drawMiniMap(ctx, width, height, state) {
   ctx.restore();
 }
 
-// Lit cockpit strip for dusk sorties: three round amber gauges (attitude,
-// vertical speed, tank) on a dark glareshield panel under the windscreen.
-function drawCockpitStrip(ctx, width, height, state) {
-  const w = Math.min(680, width * 0.53);
-  const x = width / 2 - w / 2;
-  const y = height - 134;
-  const h = 98;
-  ctx.fillStyle = "rgba(14,18,20,0.94)";
-  ctx.beginPath();
-  ctx.moveTo(x, y + h);
-  ctx.lineTo(x + 26, y);
-  ctx.lineTo(x + w - 26, y);
-  ctx.lineTo(x + w, y + h);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = "rgba(246,183,60,0.45)";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  const gauges = [
-    { title: "ATTITUDE", cx: x + w * 0.2 },
-    { title: "VERT SPEED", cx: x + w * 0.5 },
-    { title: "TANK", cx: x + w * 0.8 },
-  ];
-  const cy = y + 40;
-  const radius = 32;
-  for (const gauge of gauges) {
-    ctx.save();
-    ctx.shadowColor = "rgba(246,183,60,0.75)";
-    ctx.shadowBlur = 13;
-    ctx.fillStyle = "#1c1710";
-    ctx.beginPath(); ctx.arc(gauge.cx, cy, radius, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = AMBER;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.arc(gauge.cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
-    label(ctx, gauge.title, gauge.cx, y + h - 14, 12, AMBER, "center");
-  }
-  // Attitude ball inside the first gauge.
-  const plane = state.plane;
-  ctx.save();
-  ctx.beginPath(); ctx.arc(gauges[0].cx, cy, radius - 3, 0, Math.PI * 2); ctx.clip();
-  ctx.translate(gauges[0].cx, cy);
-  ctx.rotate(-plane.roll);
-  ctx.translate(0, plane.pitch * 46);
-  ctx.fillStyle = "#3d5a66";
-  ctx.fillRect(-radius, -radius - 14, radius * 2, radius + 14);
-  ctx.fillStyle = "#4a3826";
-  ctx.fillRect(-radius, 0, radius * 2, radius + 14);
-  ctx.strokeStyle = "#ffd98a";
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(-radius, 0); ctx.lineTo(radius, 0); ctx.stroke();
-  ctx.restore();
-  ctx.strokeStyle = "#ffd98a";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(gauges[0].cx - 17, cy); ctx.lineTo(gauges[0].cx - 5, cy);
-  ctx.lineTo(gauges[0].cx, cy + 5); ctx.lineTo(gauges[0].cx + 5, cy);
-  ctx.lineTo(gauges[0].cx + 17, cy);
-  ctx.stroke();
-  // Vertical speed needle.
-  const vs = clamp(verticalSpeed(plane), -20, 20);
-  const needle = Math.PI * 0.75 + ((vs + 20) / 40) * Math.PI * 1.5;
-  for (const value of [-20, 0, 20]) {
-    const angle = Math.PI * 0.75 + ((value + 20) / 40) * Math.PI * 1.5;
-    ctx.strokeStyle = "#ffd98a";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(gauges[1].cx + Math.cos(angle) * (radius - 8),
-      cy + Math.sin(angle) * (radius - 8));
-    ctx.lineTo(gauges[1].cx + Math.cos(angle) * (radius - 2),
-      cy + Math.sin(angle) * (radius - 2));
-    ctx.stroke();
-  }
-  ctx.strokeStyle = "#ffb03c";
-  ctx.lineWidth = 3.5;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(gauges[1].cx, cy);
-  ctx.lineTo(gauges[1].cx + Math.cos(needle) * (radius - 5),
-    cy + Math.sin(needle) * (radius - 5));
-  ctx.stroke();
-  label(ctx, `${verticalSpeed(plane) >= 0 ? "+" : ""}${verticalSpeed(plane).toFixed(0)}`,
-    gauges[1].cx, cy + 17, 12, "#ffd98a", "center");
-  // Tank arc.
-  ctx.strokeStyle = "rgba(87,196,186,0.35)";
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.arc(gauges[2].cx, cy, radius - 8, Math.PI * 0.75, Math.PI * 2.25);
-  ctx.stroke();
-  ctx.strokeStyle = TEAL;
-  ctx.beginPath();
-  ctx.arc(gauges[2].cx, cy, radius - 8, Math.PI * 0.75,
-    Math.PI * 0.75 + clamp(plane.tank, 0, 1) * Math.PI * 1.5);
-  ctx.stroke();
-  label(ctx, `${Math.round(plane.tank * 100)}%`, gauges[2].cx, cy + 5, 14, "#ffd98a", "center");
-}
-
 export function drawFlightHud(ctx, width, height, state) {
   drawCompassTape(ctx, width, state.plane, state.targetBearing);
   drawVsiGauge(ctx, width, height, state.plane);
@@ -448,7 +351,6 @@ export function drawFlightHud(ctx, width, height, state) {
   drawSortiePanel(ctx, width, height, state);
   drawObjectiveBanner(ctx, width, state.objective, state.objectiveSub);
   drawWarnings(ctx, width, height, state.plane, state.heat, state.stats);
-  if (state.sortie.dusk >= 0.65) drawCockpitStrip(ctx, width, height, state);
   label(ctx, "W/S pitch   A/D roll   Shift/Ctrl throttle   Space drop   P pause",
     width / 2, height - 14, 13, "rgba(244,233,212,0.85)", "center", 400);
 }
