@@ -9,19 +9,18 @@ export const SHOT_POSES = {
     mode: "flying",
     time: 14.25,
     place(layout, plane) {
-      // Mid-drop, banked hard toward the ring: the water curtain is
-      // already falling from the belly to the flames, the tarn and its
-      // creek sit right of the fire line, smoke and embers rise off
-      // the ridge ahead.
-      plane.x = layout.fire.x - 540;
-      plane.z = layout.fire.z - 1280;
-      plane.alt = 306;
-      plane.heading = 0.36;
-      plane.pitch = 0.05;
-      plane.roll = -0.54;
+      // Banked toward the ring on the drop run, tank full, water not
+      // yet away: the bomber and the fire ring are the two subjects,
+      // with clear air between them so both read at thumbnail size.
+      plane.x = layout.fire.x - 520;
+      plane.z = layout.fire.z - 1380;
+      plane.alt = 304;
+      plane.heading = 0.34;
+      plane.pitch = 0.06;
+      plane.roll = -0.44;
       plane.speed = 132;
       plane.throttle = 0.78;
-      plane.tank = 0.46;
+      plane.tank = 0.92;
       plane.fuel = 0.74;
       plane.hull = 0.93;
     },
@@ -32,14 +31,14 @@ export const SHOT_POSES = {
     time: 9.5,
     place(layout, plane) {
       plane.x = layout.lake.x - 30;
-      plane.z = layout.lake.z - 210;
-      plane.alt = 80;
+      plane.z = layout.lake.z - 250;
+      plane.alt = 84;
       plane.heading = 0.01;
       plane.pitch = 0.02;
       plane.roll = 0.04;
       plane.speed = 104;
       plane.throttle = 0.86;
-      plane.tank = 0.3;
+      plane.tank = 0.27;
       plane.fuel = 0.82;
       plane.hull = 1;
       plane.scooping = true;
@@ -57,12 +56,12 @@ export const SHOT_POSES = {
     time: 21.75,
     place(layout, plane) {
       // On the extended centreline, south of the threshold and heading
-      // straight north down the strip, low on the glidepath. The runway
-      // fills the middle of the frame as a trapezoid narrowing to the
-      // horizon, with the bomber small and centred below it.
+      // straight north down the strip, low on the glidepath and close
+      // enough that the lit runway fills the middle of the frame with
+      // the bomber large in the foreground below it.
       plane.x = layout.runway.x;
-      plane.z = layout.runway.z - layout.runway.length / 2 - 520;
-      plane.alt = 118;
+      plane.z = layout.runway.z - layout.runway.length / 2 - 310;
+      plane.alt = 88;
       plane.heading = 0;
       plane.pitch = -0.035;
       plane.roll = 0.03;

@@ -693,14 +693,14 @@ export function drawRunwayLights(ctx, camera, layout, dusk, lampsOn) {
     for (const side of [-1, 1]) {
       const point = camera.project(r.x + side * (r.width / 2 + 9), 30, z);
       if (!point || point.fwd > 2800) continue;
-      const radius = clamp(point.scale * 4.6, 2.2, 7.5);
-      ctx.fillStyle = `rgba(255,170,60,${lightAlpha * 0.22})`;
-      ctx.beginPath();
-      ctx.arc(point.x, point.y, radius * 1.9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = `rgba(255,210,110,${lightAlpha})`;
+      const radius = clamp(point.scale * 6.4, 2.8, 13);
+      ctx.fillStyle = `rgba(255,196,86,${lightAlpha})`;
       ctx.beginPath();
       ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(255,170,60,${lightAlpha * 0.3})`;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, radius * 2.6, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -724,9 +724,9 @@ export function drawRunwayLights(ctx, camera, layout, dusk, lampsOn) {
   for (let i = 1; i <= 5; i++) {
     const point = camera.project(r.x, 30, r.z - r.length / 2 - i * 95);
     if (!point || point.fwd > 2800) continue;
-    const radius = clamp(point.scale * 3.4, 1.8, 5.5);
-    ctx.fillStyle = `rgba(255,240,205,${lightAlpha * 0.28})`;
-    ctx.beginPath(); ctx.arc(point.x, point.y, radius * 1.9, 0, Math.PI * 2); ctx.fill();
+    const radius = clamp(point.scale * 4.6, 2.2, 9.5);
+    ctx.fillStyle = `rgba(255,240,205,${lightAlpha * 0.35})`;
+    ctx.beginPath(); ctx.arc(point.x, point.y, radius * 2.8, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = `rgba(255,244,214,${lightAlpha})`;
     ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, Math.PI * 2); ctx.fill();
   }
@@ -738,11 +738,11 @@ export function drawRunwayLights(ctx, camera, layout, dusk, lampsOn) {
     const point = camera.project(r.x - r.width / 2 - 95 - i * 42, 34,
       r.z - r.length / 2 + 370);
     if (!point || point.fwd > 2800) continue;
-    const box = clamp(point.scale * 20, 10, 25);
+    const box = clamp(point.scale * 32, 12, 40);
     ctx.fillStyle = "rgba(18,22,24,0.92)";
     ctx.fillRect(point.x - box / 2, point.y - box * 0.72, box, box * 0.72);
     const lens = i < 2 ? "255,64,44" : "255,244,214";
-    ctx.fillStyle = `rgba(${lens},${lightAlpha * 0.24})`;
+    ctx.fillStyle = `rgba(${lens},${lightAlpha * 0.28})`;
     ctx.beginPath(); ctx.arc(point.x, point.y - box * 0.36, box * 0.44, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = `rgba(${lens},${Math.max(lightAlpha, 0.55)})`;
     ctx.beginPath(); ctx.arc(point.x, point.y - box * 0.36, box * 0.26, 0, Math.PI * 2); ctx.fill();

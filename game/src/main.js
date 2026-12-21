@@ -17,8 +17,8 @@ import {
   FEATS, REFITS, SORTIES, applyRefits, frontForSortie, sortieByIndex, valleyForSortie,
 } from "./missions.js";
 import {
-  drawTowerCall, makeRadioTower, queueRadioCall, radioApproachCall,
-  radioDropResultCall, radioScoopGuidance, radioWindCall, updateRadioTower,
+  drawTowerCall, makeRadioTower, queueRadioCall,
+  radioDropResultCall, radioWindCall, updateRadioTower,
 } from "./radio.js";
 import { readShotPose } from "./shots.js";
 import {
@@ -427,9 +427,11 @@ function renderFlying(width, height) {
 
   const target = updateObjective();
   if (target.kind === "runway") {
-    // No floating ring over the strip: the edge lights, threshold
-    // stripes and PAPI units are the approach picture, with touchdown
-    // brackets marking where the wheels should meet the runway.
+    // The amber target ring over the strip is the focal point of the
+    // final approach; touchdown brackets flat on the runway mark
+    // where the wheels should meet it.
+    drawTargetRing(ctx, camera, target.point, 100,
+      target.ringColor, target.ringLabel, state.time, state.layout);
     drawTouchdownBrackets(ctx, camera, state.layout, state.time);
   } else {
     drawTargetRing(ctx, camera, target.point, target.kind === "lake" ? 330 : 260,
@@ -523,25 +525,11 @@ function applyShotPose() {
   state.clockLeft = state.sortie.clock - 96;
   state.stats = applyRefits(state.fittedRefits);
   state.heat = heatAtAircraft(state.fireLine, state.plane);
-  // Each pose carries the tower call that moment of play would carry,
-  // and the cover pose freezes the drop curtain mid-fall to the ring.
+  // Poses freeze the moment before the tower speaks: one objective
+  // banner, no second text block stacked under it. The radio itself
+  // runs in live play, where its calls arrive one at a time.
   state.radio = makeRadioTower();
-  if (shot.name === "cover") {
-    const center = fireCenter(state.fireLine);
-    state.waterCurtain = {
-      x: center.x - 90, z: center.z, at: state.time - 0.55,
-      fromX: state.plane.x, fromZ: state.plane.z, fromAlt: state.plane.alt,
-    };
-    queueRadioCall(state.radio,
-      `Wind shift. ${radioWindCall(state.front)}`, state.time, 3, 30);
-  } else if (shot.name === "scoop") {
-    queueRadioCall(state.radio,
-      radioScoopGuidance(state.plane, state.layout, valleyForSortie(state.sortie).lake),
-      state.time, 2, 30);
-  } else if (shot.name === "night") {
-    queueRadioCall(state.radio,
-      radioApproachCall(state.plane, state.layout), state.time, 2, 30);
-  }
+  state.waterCurtain = null;
   if (pose.mode === "hangar") state.mode = "hangar";
   state.toast = "";
   state.toastUntil = 0;

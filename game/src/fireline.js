@@ -153,7 +153,7 @@ export function drawEmberDrift(ctx, camera, layout, fireLine, front, time) {
   const rng = seededRandom(7331);
   for (const cell of burningCells(fireLine)) {
     const groundY = terrainHeight(layout, cell.x, cell.z);
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 5; i++) {
       const phase = (time * (0.14 + rng() * 0.1) + rng()) % 1;
       const rise = phase * 340;
       const drift = front.wind * phase * 9 + Math.sin(time * 2.2 + i * 1.9 + cell.index) * 16;
@@ -161,8 +161,8 @@ export function drawEmberDrift(ctx, camera, layout, fireLine, front, time) {
         cell.x + (rng() - 0.5) * 70 + drift, groundY + 40 + rise, cell.z + (rng() - 0.5) * 50);
       if (!point || point.fwd > 3600) continue;
       const radius = clamp((3.4 - phase * 1.6) * point.scale * 2.2, 1.1, 5);
-      const alpha = (1 - phase) * 0.95;
-      ctx.fillStyle = `rgba(255,140,50,${alpha * 0.3})`;
+      const alpha = (1 - phase) * 0.7;
+      ctx.fillStyle = `rgba(255,140,50,${alpha * 0.18})`;
       ctx.beginPath(); ctx.arc(point.x, point.y, radius * 2.6, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = `rgba(255,196,92,${alpha})`;
       ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, Math.PI * 2); ctx.fill();
@@ -172,8 +172,8 @@ export function drawEmberDrift(ctx, camera, layout, fireLine, front, time) {
 
 function drawFlameCell(ctx, base, cell, time) {
   const rng = seededRandom(cell.index * 131 + 17);
-  const height = Math.max(30, (72 + cell.intensity * 118) * base.scale);
-  const width = Math.max(26, 88 * base.scale);
+  const height = Math.max(24, (56 + cell.intensity * 92) * base.scale);
+  const width = Math.max(20, 72 * base.scale);
   // Scorched ground under the flames.
   ctx.fillStyle = "rgba(38,28,22,0.8)";
   ctx.beginPath();
@@ -214,15 +214,15 @@ function drawSmokeColumn(ctx, camera, cell, groundY, front, dusk, time) {
     const drift = front.wind * rise * 0.09 + Math.sin(time * 0.7 + i * 1.4 + cell.index) * 14;
     const point = camera.project(cell.x + drift, groundY + 90 + rise, cell.z);
     if (!point) continue;
-    const radius = Math.max(6, (30 + rise * 0.115) * point.scale);
-    const alpha = (0.22 * (1 - rise / 860) + 0.04) * cell.intensity;
+    const radius = Math.max(5, (25 + rise * 0.11) * point.scale);
+    const alpha = (0.24 * (1 - rise / 800) + 0.04) * cell.intensity;
     // Warm dark body with a lighter lit top edge, squashed wide, so the
     // column reads as smoke against sky and ridge alike.
     ctx.fillStyle = dusk > 0.6
       ? `rgba(52,42,56,${alpha + 0.14})`
       : `rgba(78,72,66,${alpha})`;
     ctx.beginPath();
-    ctx.ellipse(point.x, point.y, radius * 1.25, radius * 0.78, 0, 0, Math.PI * 2);
+    ctx.ellipse(point.x, point.y, radius * 1.1, radius * 0.8, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = dusk > 0.6
       ? `rgba(255,170,110,${alpha * 0.32})`
@@ -420,7 +420,7 @@ export function drawScoopSpray(ctx, camera, plane, active, time, width, height, 
       const arcX = plume.x + plume.dirX * plume.length * t;
       const arcY = plume.y - Math.sin(t * Math.PI * 0.82) * plume.lift
         + t * t * plume.lift * 1.15 + (rng() - 0.5) * (18 + t * 92);
-      const radius = (2.4 + rng() * 8.5) * (1 - t * 0.4);
+      const radius = (2 + rng() * 7) * (1 - t * 0.45);
       ctx.fillStyle = `rgba(244,252,249,${0.9 - t * 0.55})`;
       ctx.beginPath();
       ctx.arc(arcX + (rng() - 0.5) * 22, arcY, radius, 0, Math.PI * 2);

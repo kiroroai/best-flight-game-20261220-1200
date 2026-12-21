@@ -119,9 +119,9 @@ export function applyHeatDamage(plane, heat, stats, dt) {
 export function planeScreenAnchor(width, height, plane, dusk) {
   const night = dusk >= 0.65;
   return {
-    cx: width * (night ? 0.365 : 0.475) + plane.roll * -22,
-    cy: height * (night ? 0.762 : 0.758) + plane.pitch * 34,
-    scale: (Math.min(width, height) / 975) * (night ? 0.87 : 1),
+    cx: width * (night ? 0.365 : 0.465) + plane.roll * -22,
+    cy: height * (night ? 0.762 : 0.768) + plane.pitch * 34,
+    scale: (Math.min(width, height) / 1060) * (night ? 0.87 : 1),
   };
 }
 
@@ -353,8 +353,8 @@ export function drawWaterBomber(ctx, width, height, plane, time, dusk, onFinal =
 // the camera, the main wing and prop discs sit beyond them.
 function drawBomberOnFinal(ctx, width, height, plane, time, dusk) {
   const cx = width / 2;
-  const cy = height * 0.766 + plane.pitch * 30;
-  const s = (Math.min(width, height) / 720) * 0.94;
+  const cy = height * 0.748 + plane.pitch * 30;
+  const s = (Math.min(width, height) / 720) * 1.16;
   const yellow = dusk > 0.6 ? "#e0a212" : "#f6bc0a";
   const yellowLight = dusk > 0.6 ? "#f2c14e" : "#ffd94a";
   const yellowDark = dusk > 0.6 ? "#9a6d0a" : "#c98f04";
